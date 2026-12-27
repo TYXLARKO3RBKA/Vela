@@ -309,55 +309,180 @@ abstract class Design extends HomeEditor {
         demo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         demo.addView(live,F,F);return demo;
     }
+    static final int MOVIE=144;
+    private void pickMovie(){
+        try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
+            .putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"video/mp4","video/webm","image/gif","image/webp"}),MOVIE);}
+        catch(ActivityNotFoundException ex){app.message("Выбор файла недоступен");}
+    }
+    /** Copies a video, GIF or WebP into Vela after checking that Android can play it. */
+    private void importMovie(Uri uri){
+        if(!"content".equals(uri.getScheme()))return;
+        app.message("Проверяю файл…");int bg=a.bg,ink=a.ink;
+        app.io.execute(()->{
+            File temp=null;
+            try{
+                temp=File.createTempFile("paper",".part",getNoBackupFilesDir());
+                try(InputStream in=getContentResolver().openInputStream(uri);FileOutputStream out=new FileOutputStream(temp)){
+                    byte[] buf=new byte[65536];int total=0;
+                    for(int n;(n=in.read(buf))!=-1;){
+                        if((total+=n)>48*1024*1024)throw new IOException();
+                        out.write(buf,0,n);
+                    }
+                }
+                byte[] head=new byte[12];
+                try(DataInputStream in=new DataInputStream(new FileInputStream(temp))){in.readFully(head);}
+                boolean picture=LivePaper.animation(head);Bitmap frame;
+                if(picture){
+                    if(temp.length()>24*1024*1024||LivePaper.decode(temp)==null)throw new IOException();
+                    frame=ImageDecoder.decodeBitmap(ImageDecoder.createSource(temp),(decoder,info,source)->{
+                        decoder.setTargetSize(24,40);decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                    });
+                }else{
+                    android.media.MediaMetadataRetriever meta=new android.media.MediaMetadataRetriever();
+                    try(FileInputStream in=new FileInputStream(temp)){
+                        meta.setDataSource(in.getFD());
+                        String type=meta.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_MIMETYPE);
+                        if(!"video/mp4".equals(type)&&!"video/webm".equals(type)
+                          ||meta.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO)==null)throw new IOException();
+                        frame=meta.getScaledFrameAtTime(0,0,240,240);
+                    }finally{meta.release();}
+                }
+                if(frame==null)throw new IOException();
+                // The first frame decides how strongly the wallpaper is covered. It can be changed later.
+                Bitmap small=Bitmap.createScaledBitmap(frame,24,40,true);int[] dots=new int[24*40];small.getPixels(dots,0,24,0,0,24,40);
+                int shade=Math.max(30,Tint.shade(dots,bg,ink));
+                File target=picture?LivePaper.image(this):LivePaper.video(this),old=picture?LivePaper.video(this):LivePaper.image(this);
+                if(!temp.renameTo(target))throw new IOException();
+                old.delete();
+                app.ui.post(()->{
+                    app.prefs.edit().putInt(Backdrop.MODE,Backdrop.MOVIE).putInt(LivePaper.SHADE,shade).apply();
+                    if(!isDestroyed())paperChanged();
+                    app.message("Обои изменены");
+                });
+            }catch(Exception|OutOfMemoryError e){app.ui.post(()->app.message("Выбери MP4, WebM, GIF или живой WebP до 48 МБ"));}
+            finally{if(temp!=null)temp.delete();}
+        });
+    }
     void paperPanel(){
         Sheet s=new Sheet("Обои");
-        int[] mode={Backdrop.mode(app.prefs)},speed={Backdrop.speed(app.prefs)},shade={app.prefs.getInt(Backdrop.SHADE,-1)};
-        Backdrop live=new Backdrop(a,app.prefs);
-        FrameLayout demo=stage(live);
+        int[] mode={Backdrop.mode(app.prefs)},speed={Backdrop.speed(app.prefs)},shade={app.prefs.getInt(Backdrop.SHADE,-1)},cover={LivePaper.shade(app.prefs)};
+        Backdrop live=new Backdrop(a,app.prefs);LivePaper movie=new LivePaper(this,a.bg,()->app.message("Не удалось показать живые обои"));movie.shade(cover[0]);
+        FrameLayout demo=stage(live);demo.addView(movie,F,F);
         LinearLayout tile=row();tile.setBackground(a.round(a.card,18));pad(tile,14,0,12,0);
         TextView title=label("Подключено",20,a.ink,true),pill=label("VPN",12,a.onPrimary,true);title.setGravity(CENTER);pill.setGravity(CENTER);
         pill.setBackground(a.round(a.primary,16));add(tile,label("Амстердам",15,a.ink,true),0,W,1);add(tile,pill,50,28);
         FrameLayout.LayoutParams low=new FrameLayout.LayoutParams(F,d(52),Gravity.BOTTOM);low.setMargins(d(14),0,d(14),d(14));
         FrameLayout.LayoutParams top=new FrameLayout.LayoutParams(F,d(40),Gravity.TOP);top.topMargin=d(34);
-        demo.addView(title,top);demo.addView(tile,low);add(s.body,demo,F,184);space(s.body,12);
-        LinearLayout controls=col();
-        TextView[] chips=new TextView[Backdrop.LABELS.length];
+        demo.addView(title,top);demo.addView(tile,low);add(s.body,demo,F,230);space(s.body,12);
+        LinearLayout controls=col();boolean moves=android.animation.ValueAnimator.areAnimatorsEnabled();
+        LinearLayout[] chips=new LinearLayout[Backdrop.LABELS.length];TextView[] words=new TextView[chips.length];
         Runnable[] paint={null};
         paint[0]=()->{
             for(int i=0;i<chips.length;i++){
                 boolean on=mode[0]==i;chips[i].setSelected(on);
-                chips[i].setBackground(a.ripple(on?a.primary:a.tint,22));chips[i].setTextColor(on?a.onPrimary:a.ink);
+                chips[i].setBackground(a.ripple(on?a.primary:a.tint,20));words[i].setTextColor(on?a.onPrimary:a.ink);
             }
-            live.show(mode[0],android.animation.ValueAnimator.areAnimatorsEnabled());
+            live.show(mode[0],moves);movie.update(mode[0]==Backdrop.MOVIE?moves?LivePaper.RUN:LivePaper.HOLD:LivePaper.NONE);
             controls.removeAllViews();Sheet part=new Sheet(controls);
-            if(mode[0]==Backdrop.PIXELS||mode[0]==Backdrop.SMOOTH){
-                bar(controls,"Скорость капель",20,300,speed[0],v->{speed[0]=v;live.speed(v);});
-                part.item("palette","Цвет капель","Берётся из палитры. Можно выбрать свой",()->s.dispatch(()->{savePaper(mode[0],speed[0],shade[0]);colorPanel();}));
+            if(Backdrop.lively(mode[0])){
+                bar(controls,"Скорость",20,300,speed[0],v->{speed[0]=v;live.speed(v);});
+                part.item("palette","Цвет обоев","Берётся из палитры. Можно выбрать свой",()->s.dispatch(()->{savePaper(mode[0],speed[0],shade[0]);colorPanel();}));
             }else if(mode[0]==Backdrop.PHOTO){
-                SeekBar cover=bar(controls,"Приглушить фото",0,85,Math.max(0,shade[0]),v->{shade[0]=v;live.shade(v);});
+                SeekBar veil=bar(controls,"Приглушить фото",0,85,Math.max(0,shade[0]),v->{shade[0]=v;live.shade(v);});
                 loadPaper((photo,percent)->{
                     if(s.closing)return;
                     int now=shade[0]<0?percent:shade[0];
-                    live.photo(photo,now);cover.setProgress(now);
+                    live.photo(photo,now);veil.setProgress(now);
                 });
                 part.item("file","Выбрать другое фото",null,()->s.dispatch(()->pickImage(PAPER)));
+            }else if(mode[0]==Backdrop.MOVIE){
+                bar(controls,"Приглушить видео",0,90,cover[0],v->{cover[0]=v;movie.shade(v);});
+                part.item("file","Выбрать другой файл","MP4, WebM, GIF или WebP до 48 МБ",()->s.dispatch(this::pickMovie));
+                part.item("trash","Удалить копию из Vela","Оригинал останется на телефоне",()->s.dispatch(()->{
+                    LivePaper.video(this).delete();LivePaper.image(this).delete();
+                    if(Backdrop.mode(app.prefs)==Backdrop.MOVIE)savePaper(Backdrop.OFF,speed[0],shade[0]);
+                }));
             }
         };
-        for(int r=0;r<2;r++){
+        // Every tile shows a still frame of its wallpaper.
+        int[] order=new int[chips.length];int n=0;
+        for(int i=Backdrop.FIRST;i<=Backdrop.DAILY;i++)order[n++]=i;
+        for(int i:new int[]{Backdrop.PIXELS,Backdrop.SMOOTH,Backdrop.PHOTO,Backdrop.MOVIE,Backdrop.OFF})order[n++]=i;
+        for(int r=0;r*3<order.length;r++){
             LinearLayout line=row();
-            for(int k=0;k<2;k++){
-                int i=r*2+k;TextView chip=chips[i]=label(Backdrop.LABELS[i],15,a.ink,true);chip.setGravity(CENTER);pad(chip,8,0,8,0);fit(chip,11,15);
-                action(chip,null,()->{
+            for(int k=0;k<3;k++){
+                if(k>0)space(line,7);
+                if(r*3+k>=order.length){add(line,new Space(this),0,1,1);continue;}
+                int i=order[r*3+k];LinearLayout chip=chips[i]=col();pad(chip,4,4,4,3);
+                if(Backdrop.lively(i)&&i!=Backdrop.DAILY){
+                    Backdrop still=new Backdrop(a,app.prefs);still.show(i,false);FrameLayout frame=stage(still);
+                    frame.setOutlineProvider(new ViewOutlineProvider(){public void getOutline(View v,Outline out){out.setRoundRect(0,0,v.getWidth(),v.getHeight(),d(16));}});
+                    add(chip,frame,F,74);
+                }else{
+                    View icon=a.icon(i==Backdrop.DAILY?"refresh":i==Backdrop.PHOTO?"file":i==Backdrop.MOVIE?"plus":"close",a.primary,28);icon.setBackground(a.round(a.bg,16));add(chip,icon,F,74);
+                }
+                TextView word=words[i]=label(Backdrop.LABELS[i],12,a.ink,true);word.setGravity(CENTER);pad(word,2,0,2,0);fit(word,8,12);add(chip,word,F,28);
+                action(chip,Backdrop.LABELS[i],()->{
                     if(i==Backdrop.PHOTO&&!paperFile().isFile()){s.dispatch(()->pickImage(PAPER));return;}
+                    if(i==Backdrop.MOVIE&&!LivePaper.ready(this)){s.dispatch(this::pickMovie);return;}
                     mode[0]=i;paint[0].run();
                 });
-                if(k==1)space(line,7);add(line,chip,0,48,1);
+                add(line,chip,0,109,1);
             }
             fill(s.body,line);space(s.body,7);
         }
-        fill(s.body,controls);paint[0].run();
-        s.note(app.lite()?"В лёгком режиме обои скрыты.":"Капли движутся, только пока открыта Vela, и замирают при энергосбережении. Копия фото хранится на телефоне без геометки.");
-        s.submit("Поставить",()->savePaper(mode[0],speed[0],shade[0]));
+        paint[0].run();s.body.addView(controls,2,new LinearLayout.LayoutParams(F,W));
+        s.note(app.lite()?"В лёгком режиме обои скрыты.":"Обои движутся, только пока открыта Vela, и замирают при энергосбережении. Свои фото и видео хранятся внутри Vela и никуда не отправляются.");
+        s.submit("Поставить",()->{app.prefs.edit().putInt(LivePaper.SHADE,cover[0]).apply();savePaper(mode[0],speed[0],shade[0]);});
+        s.show();
+    }
+    /** Three sets of animations with a small stage, so each one is seen before it is chosen. */
+    void effectsPanel(){
+        Sheet s=new Sheet("Анимации");
+        boolean moves=android.animation.ValueAnimator.areAnimatorsEnabled();
+        int[] pick={Effects.choice(app.prefs,Effects.CONNECT),Effects.choice(app.prefs,Effects.PAGES),Effects.choice(app.prefs,Effects.TOUCH)};
+        Effects fx=new Effects(a);
+        FrameLayout demo=new FrameLayout(this){
+            @Override public boolean onInterceptTouchEvent(MotionEvent e){return true;}
+            @Override public boolean onTouchEvent(MotionEvent e){
+                if(e.getActionMasked()==MotionEvent.ACTION_DOWN)fx.touched(pick[2],e.getX(),e.getY());
+                return true;
+            }
+        };
+        demo.setOutlineProvider(new ViewOutlineProvider(){public void getOutline(View v,Outline out){out.setRoundRect(0,0,v.getWidth(),v.getHeight(),d(24));}});
+        demo.setClipToOutline(true);demo.setBackgroundColor(a.bg);demo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        LinearLayout page=col();page.setGravity(CENTER);Power key=new Power(a);key.show(App.ON,"",true);add(page,key,F,150);
+        TextView state=label("Подключено",20,a.ink,true);state.setGravity(CENTER);add(page,state,F,30);space(page,8);
+        LinearLayout tile=row();tile.setBackground(a.round(a.card,18));pad(tile,14,0,14,0);add(tile,label("Амстердам",15,a.ink,true),0,W,1);add(tile,label("32 мс",14,a.good,true),W,W);add(page,tile,250,46);
+        demo.addView(page,F,F);demo.addView(fx,F,F);add(s.body,demo,F,270);space(s.body,6);
+        if(!moves)s.note("В Android отключены анимации, поэтому эффекты не видны. Их включают в настройках для разработчиков или спецвозможностей.");
+        String[] titles={"Когда VPN подключился","Переход между вкладками","Касание экрана"};
+        String[][] sets={Effects.CONNECTS,Effects.PAGE,Effects.TOUCHES};
+        for(int g=0;g<3;g++){
+            int group=g;s.group(titles[g]);String[] names=sets[g];TextView[] chips=new TextView[names.length];
+            Runnable mark=()->{for(int i=0;i<chips.length;i++){boolean on=pick[group]==i;chips[i].setSelected(on);chips[i].setBackground(a.ripple(on?a.primary:a.tint,20));chips[i].setTextColor(on?a.onPrimary:a.ink);}};
+            for(int r=0;r*3<names.length;r++){
+                LinearLayout line=row();
+                for(int k=0;k<3;k++){
+                    if(k>0)space(line,6);
+                    int i=r*3+k;if(i>=names.length){add(line,new Space(this),0,1,1);continue;}
+                    TextView t=chips[i]=label(names[i],14,a.ink,true);t.setGravity(CENTER);fit(t,9,14);pad(t,5,0,5,0);
+                    action(t,null,()->{
+                        pick[group]=i;mark.run();float x=demo.getWidth()/2f,y=d(80);
+                        if(group==0)fx.connected(i,x,y);
+                        else if(group==1)Effects.enter(a,page,i,1,demo.getWidth()/2f,demo.getHeight());
+                        else fx.touched(i,x,y);
+                    });
+                    add(line,t,0,44,1);
+                }
+                fill(s.body,line);space(s.body,6);
+            }
+            mark.run();
+        }
+        s.item("power","Движение кнопки",Power.MOTIONS[app.prefs.getInt("powerMotion",0)],this::motionPanel);
+        s.note("В лёгком режиме эффекты выключены.");
+        s.submit("Сохранить",()->{app.prefs.edit().putInt(Effects.CONNECT,pick[0]).putInt(Effects.PAGES,pick[1]).putInt(Effects.TOUCH,pick[2]).apply();app.message("Анимации сохранены");});
         s.show();
     }
     private void savePaper(int mode,int speed,int shade){
@@ -477,6 +602,7 @@ abstract class Design extends HomeEditor {
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
         if(request==CLIP&&result==RESULT_OK&&data!=null&&data.getData()!=null)importClip(data.getData());
+        if(request==MOVIE&&result==RESULT_OK&&data!=null&&data.getData()!=null)importMovie(data.getData());
         if(request==PAPER&&result==RESULT_OK&&data!=null&&data.getData()!=null)importPaper(data.getData());
         if(request==WALL&&result==RESULT_OK&&data!=null&&data.getData()!=null)wallpaper(data.getData());
     }
@@ -630,7 +756,7 @@ abstract class Design extends HomeEditor {
         s.show();
     }
     void motionPanel(){
-        Sheet s=new Sheet("Анимация подключения");
+        Sheet s=new Sheet("Движение кнопки");
         int[] state={app.prefs.getInt("powerMotion",0),app.prefs.getInt("powerTempo",100)};
         FrameLayout sample=new FrameLayout(this);add(s.body,sample,F,181);
         TextView[] choices=new TextView[Power.MOTIONS.length];
@@ -682,9 +808,11 @@ abstract class Design extends HomeEditor {
         s.item("moon","Живой фон","Карточка с часами: горы, погода и видео",this::scenePanel);
         s.item("moon","Снег на фоне",Snowfall.LABELS[snowChoice()],this::snowPanel);
         s.item("apps","Иконка приложения",Launcher.NAMES[Launcher.index(this)],this::iconPanel);
-        s.item("power","Анимация подключения",Power.MOTIONS[app.prefs.getInt("powerMotion",0)],this::motionPanel);
+        s.item("bolt","Анимации","Подключение, вкладки и касания",this::effectsPanel);
+        s.item("power","Движение кнопки",Power.MOTIONS[app.prefs.getInt("powerMotion",0)],this::motionPanel);
         s.item("bolt","Виджет Vela","Управление с рабочего стола",this::widgetPanel);
         s.item("power","Режим Vela","Одна кнопка, простой или полный",this::modePanel);
+        s.item("edit","Двигать блоки","Поставь каждую кнопку куда удобно",this::arrange);
         s.item("palette","Главный экран","Приветствие, часы и ON/OFF",()->homeEditor(0));
         s.item("file","Обои приветствия","Фото в карточке с часами",()->pickImage(WALL));
         if(app.wallpaper!=null||image().isFile())s.item("refresh","Вернуть горы",null,()->wallpaper(null));

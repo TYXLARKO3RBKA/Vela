@@ -38,7 +38,24 @@ public final class Main extends Design {
         banner.postDelayed(hide,4400+a.ms(320));
     }
     @Override public void onSaveInstanceState(Bundle out){out.putInt("tab",tab);super.onSaveInstanceState(out);}
-    @Override public void onBackPressed(){if(tab!=0)page(0);else super.onBackPressed();}
+    @Override public void onBackPressed(){if(arranging)stopArranging(false);else if(tab!=0)page(0);else super.onBackPressed();}
+    @Override public boolean dispatchTouchEvent(MotionEvent e){
+        if(e.getActionMasked()==MotionEvent.ACTION_DOWN&&fx!=null&&!sealed&&!app.lite()&&!arranging){
+            int kind=Effects.choice(app.prefs,Effects.TOUCH);
+            if(kind>0){int[] at=new int[2];fx.getLocationInWindow(at);fx.touched(kind,e.getX()-at[0],e.getY()-at[1]);}
+        }
+        return super.dispatchTouchEvent(e);
+    }
+    private int fxState=-1;
+    /** Celebrates a new connection and shakes the button when it is lost. */
+    private void react(int state){
+        int before=fxState;fxState=state;
+        if(before<0||before==state||!resumed||sealed||app.lite()||tab!=0||power==null||fx==null)return;
+        if(state==App.ON&&before!=App.UNREACHABLE&&before!=App.HOLD){
+            int[] p=new int[2],q=new int[2];power.getLocationInWindow(p);fx.getLocationInWindow(q);float z=power.getParent() instanceof View?((View)power.getParent()).getScaleX():1;
+            fx.connected(Effects.choice(app.prefs,Effects.CONNECT),p[0]-q[0]+power.getWidth()*z/2,p[1]-q[1]+power.getHeight()*z/2);
+        }else if((state==App.HOLD||state==App.UNREACHABLE)&&Effects.choice(app.prefs,Effects.CONNECT)!=0)Effects.shake(a,power);
+    }
     @Override void settings(){page(2);}
     @Override void refreshPrivacyUi(){
         invalidateSettings();
@@ -53,8 +70,11 @@ public final class Main extends Design {
         snow.update(allowed?level:Snowfall.OFF,resumed&&focused&&!sealed&&!saving);
     }
     private Backdrop back;
+    private LivePaper movie;
+    private Effects fx;
     @Override void paperChanged(){
         if(isDestroyed())return;
+        if(movie!=null){movie.update(LivePaper.NONE);movie.shade(LivePaper.shade(app.prefs));}
         buildPage();shownState=-1;display();syncClip();
     }
     @Override Backdrop backdrop(){return back;}
@@ -62,7 +82,10 @@ public final class Main extends Design {
         if(back==null)return;
         int mode=app.lite()?Backdrop.OFF:Backdrop.mode(app.prefs);
         back.speed(Backdrop.speed(app.prefs));back.quiet(tab!=0);
-        back.show(mode,resumed&&focused&&!sealed&&!saving&&android.animation.ValueAnimator.areAnimatorsEnabled());
+        boolean go=resumed&&focused&&!sealed&&!saving&&android.animation.ValueAnimator.areAnimatorsEnabled();
+        back.show(mode,go);
+        // A dialog only holds the video. It is released when Vela leaves the screen.
+        if(movie!=null)movie.update(mode!=Backdrop.MOVIE||sealed||!started?LivePaper.NONE:go?LivePaper.RUN:LivePaper.HOLD);
         if(mode!=Backdrop.PHOTO)dropPhoto();else if(resumed&&!sealed)readPhoto();
     }
     private final BroadcastReceiver battery=new BroadcastReceiver(){
@@ -78,7 +101,7 @@ public final class Main extends Design {
     }
     void syncClip(){
         syncSnow();syncBack();
-        app.showingTraffic=resumed&&!sealed&&tab==0&&(element("stats")||element("graph"));
+        app.showingTraffic=resumed&&!sealed&&(tab==0&&(element("stats")||element("graph"))||back!=null&&back.traffic());
         scheduleClock();
         if(welcome==null)return;
         int scene=app.prefs.getInt("scene",0);
@@ -126,6 +149,7 @@ public final class Main extends Design {
         if(tab==2)settingsPage(settingsPage);
     }
     void page(int next){
+        if(arranging&&next!=0)stopArranging(false);
         int old=tab;offsets[old]=scroll.getScrollY();tab=next;
         if(tab==2&&settingsPage.getChildCount()==0)settingsPage(settingsPage);
         if(tab==1&&rendered!=null)ensureServers();
@@ -139,10 +163,11 @@ public final class Main extends Design {
         if(old==1&&next!=1&&(!slices.isEmpty()||app.lite()))resetServers();
         if(old==2&&next!=2&&app.lite())settingsPage.removeAllViews();
         scroll.post(()->{if(tab==next){scroll.scrollTo(0,offsets[next]);updateSlices();}});
-        if(old!=next&&android.animation.ValueAnimator.areAnimatorsEnabled()){
-            content.animate().cancel();content.setAlpha(.2f);content.setTranslationX(d(next>old?36:-36));
-            content.animate().translationX(0).alpha(1).setDuration(a.ms(300))
-                .setInterpolator(new android.view.animation.PathInterpolator(.15f,.8f,.17f,1)).start();
+        if(old!=next){
+            int kind=app.lite()?0:Effects.choice(app.prefs,Effects.PAGES);float from=scroll.getWidth()*(next*2+1)/6f,below=offsets[next]+scroll.getHeight();
+            // The circle needs the new page to be measured first.
+            if(kind==4){Effects.enter(a,content,5,0,0,0);content.post(()->{if(tab==next)Effects.enter(a,content,4,0,from,below);});}
+            else Effects.enter(a,content,kind,next>old?1:-1,0,0);
         }
     }
     boolean simple(){return app.prefs.getBoolean("simple",false);}
@@ -150,6 +175,8 @@ public final class Main extends Design {
     @Override boolean minimalMode(){return minimal();}
     boolean element(String name){
         if(minimal()||app.lite()&&(name.equals("landscape")||name.equals("graph")))return false;
+        Map<String,Board.Spot> free=layout();
+        if(free!=null)return name.equals("actions")?free.get("refresh").shown||free.get("ping").shown:free.get(name).shown;
         return configured(name);
     }
     private boolean configured(String name){
@@ -169,6 +196,169 @@ public final class Main extends Design {
         if(app.tunnel!=null)app.tunnel.noticeOptions();
         buildPage();shownState=-1;display();
         syncClip();
+    }
+    // Own layout of the home screen. While it is being edited, the draft is shown instead of the saved one.
+    private boolean arranging;
+    private Map<String,Board.Spot> draft;
+    private String chosen;
+    private Board board;
+    private LinearLayout tools;
+    private TextView toolName,toolSize;
+    private SeekBar toolBar;
+    private LinearLayout toolLine,toolAdd;
+    private String boardKey(){return (simple()?"easy.":"full.")+"board";}
+    private String layoutText="";private Map<String,Board.Spot> layoutRead;
+    private Map<String,Board.Spot> layout(){
+        if(minimal())return null;
+        if(arranging)return draft;
+        String text=app.prefs.getString(boardKey(),"");
+        if(!text.equals(layoutText)){layoutText=text;layoutRead=Board.read(text);}
+        return layoutRead;
+    }
+    @Override void arrange(){
+        if(arranging)return;
+        if(minimal()){app.message("Выбери простой или полный режим");return;}
+        if(app.locked||app.data.entries.isEmpty()){app.message("Сначала добавь сервер");return;}
+        if(tab!=0)page(0);
+        Map<String,Board.Spot> saved=layout();
+        if(saved!=null){startArranging(saved);return;}
+        // The first time the blocks start from where they stand now.
+        scroll.post(()->{if(!arranging&&tab==0&&!isDestroyed())startArranging(measured());});
+    }
+    private final Map<String,View> blocks=new HashMap<>();
+    /** The usual layout turned into coordinates. */
+    private Map<String,Board.Spot> measured(){
+        Map<String,Board.Spot> out=new LinkedHashMap<>();
+        float width=Math.max(1,body.getWidth()-body.getPaddingLeft()-body.getPaddingRight());int low=0;boolean late=false;
+        for(String key:Board.KEYS){
+            View v=blocks.get(key);boolean seen=v!=null&&v.getParent()!=null&&v.getWidth()>0;
+            if(!seen){out.put(key,new Board.Spot(500,0,100,key.equals("graph")&&element("graph")));late|=key.equals("graph");continue;}
+            int x=v.getWidth()/2-body.getPaddingLeft(),y=-body.getPaddingTop();
+            for(View p=v;p!=null&&p!=body;p=p.getParent() instanceof View?(View)p.getParent():null){x+=p.getLeft();y+=p.getTop();}
+            y=Math.round(y/(d(100)/100f));low=Math.max(low,y+Math.round(v.getHeight()/(d(100)/100f)));
+            out.put(key,new Board.Spot(Board.limit(Math.round(x/width*1000),0,1000),Math.max(0,y),100,true));
+        }
+        // The graph appears only after the first traffic, so its place is below everything.
+        for(Map.Entry<String,Board.Spot> e:out.entrySet())if(!e.getValue().shown||late&&e.getKey().equals("graph"))e.getValue().y=low+12;
+        return out;
+    }
+    private void startArranging(Map<String,Board.Spot> from){
+        draft=Board.read(Board.write(from));if(draft==null)return;
+        arranging=true;chosen="power";topBar.setVisibility(View.GONE);nav.setVisibility(View.GONE);
+        buildTools();redraw();
+        app.message("Двигай блоки пальцем. За кружок в углу меняется размер.");
+    }
+    private void stopArranging(boolean save){
+        if(!arranging)return;
+        if(save)app.prefs.edit().putString(boardKey(),Board.write(draft)).apply();
+        arranging=false;draft=null;tools.setVisibility(View.GONE);tools.removeAllViews();
+        topBar.setVisibility(View.VISIBLE);nav.setVisibility(View.VISIBLE);
+        invalidateSettings();redraw();if(save)app.message("Расположение сохранено");
+    }
+    private void redraw(){buildPage();shownState=-1;display();syncClip();}
+    private void buildTools(){
+        tools.removeAllViews();pad(tools,14,10,14,12);tools.setVisibility(View.VISIBLE);
+        LinearLayout head=row();toolName=label("",16,a.ink,true);toolName.setGravity(MID);add(head,toolName,0,40,1);
+        toolSize=label("",14,a.primary,true);toolSize.setGravity(CENTER);add(head,toolSize,54,40);
+        TextView hide=label("Скрыть",14,a.primary,true);hide.setGravity(CENTER);hide.setBackground(a.ripple(a.tint,20));
+        action(hide,"Скрыть блок",()->{if(chosen!=null&&!chosen.equals("power")){draft.get(chosen).shown=false;chosen=null;redraw();}});
+        add(head,hide,84,38);fill(tools,head);toolLine=head;
+        toolBar=new SeekBar(this);toolBar.setContentDescription(tr("Размер блока"));
+        toolBar.setOnSeekBarChangeListener(new Design.Slider(){
+            public void onProgressChanged(SeekBar b,int v,boolean user){if(user&&chosen!=null&&board!=null){board.resize(chosen,Board.least(chosen)+v);showTool();}}
+            public void onStopTrackingTouch(SeekBar b){if(arranging)showHidden();}
+        });
+        add(tools,toolBar,F,40);
+        toolAdd=row();fill(tools,toolAdd);
+        LinearLayout ready=row();
+        for(int i=0;i<Board.PRESETS.length;i++){
+            int n=i;TextView t=label(Board.PRESETS[i],13,a.primary,true);t.setGravity(CENTER);fit(t,9,13);pad(t,4,0,4,0);t.setBackground(a.ripple(a.tint,18));
+            action(t,null,()->{draft=Board.preset(n,naturalSizes());chosen="power";redraw();scroll.scrollTo(0,0);});
+            if(i>0)space(ready,5);add(ready,t,0,40,1);
+        }
+        space(tools,8);fill(tools,ready);space(tools,9);
+        LinearLayout end=row();
+        add(end,button("Как было",null,false,()->{app.prefs.edit().remove(boardKey()).apply();stopArranging(false);}),0,48,1);space(end,7);
+        add(end,button("Отмена",null,false,()->stopArranging(false)),0,48,1);space(end,7);
+        add(end,button("Готово",null,true,()->stopArranging(true)),0,48,1.15f);fill(tools,end);
+    }
+    private Map<String,Integer> naturalSizes(){
+        Map<String,Integer> m=new HashMap<>();
+        if(board!=null)for(String key:Board.KEYS){View v=board.block(key);if(v!=null&&v.getMeasuredHeight()>0)m.put(key,Math.round(v.getMeasuredHeight()/(d(100)/100f)));}
+        return m;
+    }
+    /** The panel follows the selected block. */
+    private void showTool(){
+        if(!arranging||board==null)return;
+        boolean some=chosen!=null&&board.block(chosen)!=null;
+        toolName.setText(tr(some?Board.name(chosen):"Нажми на блок, чтобы выбрать"));
+        toolSize.setText(some?draft.get(chosen).size+"%":"");
+        toolLine.getChildAt(2).setVisibility(some&&!chosen.equals("power")?View.VISIBLE:View.GONE);
+        toolBar.setVisibility(some?View.VISIBLE:View.GONE);
+        if(some){
+            toolBar.setMax(Board.most(chosen)-Board.least(chosen));toolBar.setProgress(draft.get(chosen).size-Board.least(chosen));
+            toolBar.setContentDescription(tr("Размер блока"));
+        }
+    }
+    private void showHidden(){
+        toolAdd.removeAllViews();int n=0;
+        if(board!=null&&board.tight()){
+            TextView t=label("Раздвинуть",13,a.onPrimary,true);t.setGravity(CENTER);fit(t,9,13);pad(t,5,0,5,0);t.setBackground(a.ripple(a.primary,18));
+            action(t,"Раздвинуть блоки",()->board.spread());add(toolAdd,t,0,38,1);n++;
+        }
+        for(String key:Board.KEYS){
+            if(draft.get(key).shown||board==null||board.block(key)==null)continue;
+            TextView t=label("+ "+tr(Board.SHORT[Arrays.asList(Board.KEYS).indexOf(key)]),13,a.ink,true);t.setGravity(CENTER);fit(t,9,13);pad(t,5,0,5,0);t.setBackground(a.ripple(a.soft,18));
+            action(t,Board.name(key),()->{draft.get(key).shown=true;chosen=key;redraw();});
+            if(n++>0)space(toolAdd,5);add(toolAdd,t,0,38,1);if(n==4)break;
+        }
+    }
+    private final Runnable follow=new Runnable(){
+        /** Scrolls while a block is held near the edge of the screen. */
+        public void run(){
+            if(!arranging||board==null||!board.dragging())return;
+            int top=scroll.getScrollY(),step=0;
+            if(board.activeBottom()>top+scroll.getHeight()-d(26))step=d(9);else if(board.activeTop()<top+d(4)&&top>0)step=-d(9);
+            if(step!=0)scroll.scrollBy(0,step);
+            board.postDelayed(this,32);
+        }
+    };
+    /** The same blocks as in the usual layout, each one separate. */
+    private void buildBoard(boolean compact){
+        board=new Board(this,a,layout());
+        LinearLayout notes=col();hint=text("",14,a.bad,false);noteBox();fill(notes,hint);news=col();fill(notes,news);
+        board.notice(notes);
+        if(welcome!=null)board.put("landscape",welcome,F,compact?128:147);
+        refreshKey=new Power(a,"refresh");pingKey=new Power(a,"ping");power=new Power(a);
+        action(refreshKey,"Обновить подписку",this::refresh);
+        action(pingKey,"Проверить пинг",()->{if(app.data.hasUsable())measureAll();else addPanel();});
+        action(power,null,this::primaryAction);power.editBadge(()->homeEditor(2));
+        int side=getResources().getConfiguration().screenWidthDp<360?59:71,word=papered()?a.ink:a.primary;
+        for(int i=0;i<2;i++){
+            LinearLayout key=col();key.setGravity(CENTER);add(key,i==0?refreshKey:pingKey,side,side);
+            add(key,label(i==0?"Обновить":"Пинг",12,word,true),W,20);board.put(i==0?"refresh":"ping",key,W,W);
+        }
+        board.put("power",power,226,simple()?(compact?215:285):(compact?174:211));
+        title=stateTitle();board.put("status",title,F,35);
+        // The line under the server comes and goes, so its place is always kept.
+        LinearLayout place=col();place.setGravity(Gravity.CENTER_HORIZONTAL);add(place,chip(),W,40);
+        freshness=label("",12,a.muted,false);freshness.setGravity(CENTER);action(freshness,"Диагностика сети",this::diagnostics);
+        add(place,freshness,W,20);freshness.setVisibility(View.GONE);board.put("server",place,W,60);
+        if(app.data.current()!=null)board.put("stats",statsCard(),F,W);
+        board.put("list",simple()&&app.data.current()!=null?changeButton():shortcutCard(),F,simple()&&app.data.current()!=null?52:W);
+        if(app.data.current()!=null&&!app.lite()&&(element("graph")||arranging)){
+            graph=new Charts.Speed(this);action(graph,"Тест скорости",this::speedMenu);board.put("graph",graph,F,74);
+            if(arranging){Rate.example(graph.series);graph.setVisibility(View.VISIBLE);}
+        }
+        add(body,board,F,W);
+        if(arranging){
+            board.edit(chosen,()->{
+                chosen=board.active;showTool();
+                if(board.dragging()){board.removeCallbacks(follow);board.post(follow);}else showHidden();
+            });
+            chosen=board.active;showTool();showHidden();board.post(()->{if(arranging)showHidden();});
+        }
+        news();
     }
     void applyLayout(){
         offsets[0]=offsets[2]=0;
@@ -198,7 +388,10 @@ public final class Main extends Design {
         s.item("apps","Полный","Статистика, пинг и быстрые действия",a.primary,!minimal()&&!light?"check":null,()->{
             app.prefs.edit().putBoolean("minimal",false).putBoolean("simple",false).apply();applyLayout();
         });
-        if(!minimal())s.item("palette","Настроить экран",light?"Простой":"Полный",this::layoutPanel);
+        if(!minimal()){
+            s.item("edit","Двигать блоки","Поставь каждую кнопку куда удобно",this::arrange);
+            s.item("palette","Настроить экран",light?"Простой":"Полный",this::layoutPanel);
+        }
         if(app.lite())s.item("moon","Живой фон","Скрыт в лёгком режиме",this::memoryPanel);
         else s.item("moon","Живой фон","Горы по времени · видео",this::scenePanel);
         s.item("refresh","Восстановление связи","Повтор подключения и резерв",this::preferences);
@@ -235,7 +428,11 @@ public final class Main extends Design {
         String[] labels={"Горы и часы","Обновить и проверить пинг","Пинг и трафик","График скорости"};
         Switch[] switches=new Switch[keys.length];
         s.group(simple()?"Простой":"Полный");
-        for(int i=0;i<keys.length;i++){
+        boolean own=layout()!=null;
+        if(own)s.note("Сейчас включено твоё расположение. Показать или скрыть блоки можно в редакторе.");
+        s.item("edit","Двигать блоки","Поставь каждую кнопку куда удобно",this::arrange);
+        if(own)s.item("refresh","Обычное расположение","Блоки снова встанут по порядку",()->{app.prefs.edit().remove(boardKey()).apply();applyLayout();});
+        for(int i=0;i<keys.length&&!own;i++){
             Switch sw=switches[i]=new Switch(this);sw.setText(tr(labels[i]));sw.setTextColor(a.ink);
             sw.setTextSize(16);sw.setChecked(configured(keys[i]));pad(sw,8,0,8,0);add(s.body,sw,F,50);
         }
@@ -257,13 +454,13 @@ public final class Main extends Design {
         paint.run();fill(s.body,row);
         s.submit("Сохранить",()->{
             SharedPreferences.Editor edit=app.prefs.edit().putInt(prefix+"shape",shape[0]);
-            for(int i=0;i<keys.length;i++)edit.putBoolean(prefix+keys[i],switches[i].isChecked());
+            for(int i=0;i<keys.length&&!own;i++)edit.putBoolean(prefix+keys[i],switches[i].isChecked());
             edit.apply();applyLayout();
         });
         s.item("refresh","Вернуть исходный вид","Только этот режим",()->{
             SharedPreferences.Editor edit=app.prefs.edit().remove(prefix+"shape");
             for(String key:keys)edit.remove(prefix+key);
-            edit.apply();applyLayout();
+            edit.remove(boardKey()).apply();applyLayout();
         });
         s.show();
     }
@@ -294,8 +491,9 @@ public final class Main extends Design {
         add(left,label("Обновить",12,word,true),W,20);
         add(right,label("Пинг",12,word,true),W,20);
         if(element("actions")){
-            add(line,left,side,W);add(line,power,0,F,1);add(line,right,side,W);
+            add(line,left,side,W);add(line,power,0,F,1);add(line,right,side,W);blocks.put("refresh",left);blocks.put("ping",right);
         }else add(line,power,F,F);
+        blocks.put("power",power);
         add(body,line,F,simple()?(compact?215:285):(compact?174:211));
     }
     private TextView title,subtitle,valuePing,rx,tx,hint,checkAll,quick;
@@ -365,7 +563,11 @@ public final class Main extends Design {
         super.onCreate(b);
         // The wallpaper lies outside the padded root, so it also covers the system bar areas.
         FrameLayout shell=new FrameLayout(this),root=new FrameLayout(this);shell.setBackgroundColor(a.bg);
-        back=new Backdrop(a,app.prefs);shell.addView(back,F,F);shell.addView(root,F,F);
+        back=new Backdrop(a,app.prefs);shell.addView(back,F,F);
+        movie=new LivePaper(this,a.bg,()->{
+            app.prefs.edit().putInt(Backdrop.MODE,Backdrop.OFF).apply();app.message("Не удалось показать живые обои");paperChanged();
+        });
+        movie.shade(LivePaper.shade(app.prefs));shell.addView(movie,F,F);shell.addView(root,F,F);
         noCapture(root,true);
         root.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         root.setOnApplyWindowInsetsListener((v,in)->{
@@ -409,6 +611,8 @@ public final class Main extends Design {
         banner=text("",15,a.onPrimary,true);banner.setBackground(a.round(a.primary,23));pad(banner,19,15,19,15);
         banner.setGravity(CENTER);banner.setElevation(d(12));banner.setVisibility(View.GONE);
         banner.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        tools=col();tools.setBackground(a.round(a.card,28));tools.setVisibility(View.GONE);add(page,tools,F,W);
+        fx=new Effects(a);shell.addView(fx,F,F);
         FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(F,W,Gravity.TOP|Gravity.CENTER_HORIZONTAL);
         bp.setMargins(d(14),d(10),d(14),0);root.addView(banner,bp);action(banner,"Закрыть уведомление",this::closeBanner);
         tab=b==null?0:Math.min(2,Math.max(0,b.getInt("tab",0)));page(tab);
@@ -416,7 +620,7 @@ public final class Main extends Design {
         launchPending=b==null&&(simple()||app.prefs.getBoolean("launchBoth",false))&&Intent.ACTION_MAIN.equals(getIntent().getAction())&&getIntent().hasCategory(Intent.CATEGORY_LAUNCHER);
         setContentView(shell);lock();if(b==null)readAction(getIntent());root.requestApplyInsets();root.post(()->status(getWindow()));
     }
-    boolean requested,resumed,openExpiry;
+    boolean requested,resumed,openExpiry,started;
     void readAction(Intent i){
         openExpiry=i!=null&&"io.vela.EXPIRY".equals(i.getAction())&&Expiry.enabled(app);
         requested=Quick.consume(app,i);
@@ -439,7 +643,7 @@ public final class Main extends Design {
     }
     @Override protected void onPause(){resumed=false;syncClip();super.onPause();}
     @Override protected void onStart(){
-        super.onStart();app.banner=this::showBanner;app.review=this::reviewFeed;
+        super.onStart();started=true;app.banner=this::showBanner;app.review=this::reviewFeed;
         if(app.pendingMessage!=null){showBanner(app.pendingMessage);app.pendingMessage=null;}
         IntentFilter filter=new IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
         if(Build.VERSION.SDK_INT>=33)registerReceiver(battery,filter,Context.RECEIVER_NOT_EXPORTED);
@@ -459,6 +663,7 @@ public final class Main extends Design {
         }
     }
     @Override protected void onStop(){
+        started=false;if(movie!=null)movie.update(LivePaper.NONE);if(fx!=null)fx.clear();
         unregisterReceiver(battery);dropWall();dropPhoto();freeHiddenViews();lock();app.banner=null;app.review=null;banner.removeCallbacks(hide);app.listeners.remove(observer);app.updates.listeners.remove(newsObserver);app.ui.removeCallbacks(clock);super.onStop();
     }
     private boolean chooseStable;
@@ -605,8 +810,8 @@ public final class Main extends Design {
             shownState=app.state;wasBusy=app.busy;updateHero();
         }
         boolean pending=!app.tasks.isEmpty()||app.state==App.VERIFY;
-        refreshKey.show(app.busy?App.STARTING:App.OFF,"Обновить подписку",!app.busy);
-        pingKey.show(pending?App.STARTING:App.OFF,pending?"Остановить проверку":"Проверить пинг",!app.busy&&app.state!=App.VERIFY);
+        refreshKey.show(app.busy?App.STARTING:App.OFF,tr("Обновить подписку"),!app.busy);
+        pingKey.show(pending?App.STARTING:App.OFF,tr(pending?"Остановить проверку":"Проверить пинг"),!app.busy&&app.state!=App.VERIFY);
         if(tab==1)ensureServers();
         news();if(resumed&&!sealed)app.updates.auto();
         tick();scheduleClock();
@@ -658,7 +863,7 @@ public final class Main extends Design {
     private boolean renderedEnglish;
     private void tick(){
         if(rendered==null||tab!=0||sealed)return;
-        if(graph!=null)graph.sample();
+        if(graph!=null&&!arranging)graph.sample();
         if(resumed&&welcome!=null&&app.prefs.getInt("scene",0)==Daylight.CYCLE){
             app.weather.refresh(app);
             int sky=app.weather.current();
@@ -705,7 +910,7 @@ public final class Main extends Design {
         }
     }
     private void updateHero(){
-        int state=app.state;
+        int state=app.state;react(state);
         boolean off=state==App.OFF, online=state==App.ON, failed=state==App.UNREACHABLE;
         String[] statuses={"Не подключено","Подключение…","Проверка…","Подключено","Нет ответа","Отключение…","Трафик приостановлен","Пауза"};
         String status=app.locked?"Нет доступа":app.busy&&app.data.current()==null?"Загрузка…":statuses[state];
@@ -733,11 +938,11 @@ public final class Main extends Design {
         action(hint,null,()->{if(choose){primaryAction();return;}if(app.state==App.PAUSED)pausePanel();else if(app.state==App.HOLD||app.state==App.UNREACHABLE)diagnostics();else connectionHelp();});
     }
     private void buildPage(){
-        graph=null;news=null;newsKey="";
+        graph=null;news=null;newsKey="";board=null;blocks.clear();
         body.removeAllViews();resetServers();valuePing=freshness=rx=tx=null;renderedRx=renderedTx=-1;
         boolean compact=getResources().getConfiguration().screenHeightDp<710;
         if(welcome!=null)welcome.play(false);
-        welcome=element("landscape")?new Welcome(a):null;
+        welcome=element("landscape")||arranging&&!app.lite()&&!minimal()?new Welcome(a):null;
         syncClip();
         if(welcome!=null){
             action(welcome,null,()->{if(app.prefs.getBoolean("home.hideName",false))homeEditor(0);else editNick();});
@@ -745,28 +950,20 @@ public final class Main extends Design {
             welcome.setOnLongClickListener(view->{homeEditor(0);return true;});
         }
         body.setGravity(minimal()?CENTER:Gravity.TOP);
+        // Without servers the page shows how to add one, so the usual order stays.
+        if(layout()!=null&&!app.locked&&!app.data.entries.isEmpty()){buildBoard(compact);return;}
+        if(arranging){arranging=false;draft=null;tools.setVisibility(View.GONE);topBar.setVisibility(View.VISIBLE);nav.setVisibility(View.VISIBLE);}
         if(minimal()){
             TextView word=label("Vela",19,papered()?a.ink:a.primary,true);word.setGravity(CENTER);
             add(body,word,F,36);space(body,18);
-        }else if(welcome!=null)add(body,welcome,F,compact?128:147);
+        }else if(welcome!=null){add(body,welcome,F,compact?128:147);blocks.put("landscape",welcome);}
         else space(body,compact?12:38);
         heroButtons(compact);
-        title=label("",26,a.ink,true);
-        title.setTypeface(Typeface.create(Typeface.DEFAULT,900,false));
-        title.setGravity(CENTER);title.setLetterSpacing(-.032f);fit(title,17,26);
-        title.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        title=stateTitle();
         add(body,title,F,35);
         space(body,8);
         LinearLayout center=row();center.setGravity(CENTER);
-        serverChip=row();serverChip.setBackground(a.ripple(a.soft,28));pad(serverChip,16,0,13,0);
-        subtitle=label("",14,a.primary,true);subtitle.setGravity(CENTER);
-        subtitle.setMaxWidth(d(Math.min(340,Math.max(145,getResources().getConfiguration().screenWidthDp-116))));
-        add(serverChip,subtitle,W,39);space(serverChip,8);
-        add(serverChip,a.icon(app.data.current()==null&&!app.data.hasUsable()?"plus":"next",a.primary,18),18,20);
-        action(serverChip,null,()->{
-            if(app.data.current()==null)primaryAction();else serverMenu(app.data.current());
-        });
-        add(center,serverChip,W,40);
+        add(center,chip(),W,40);
         if(minimal()){
             TextView how=text("Удерживай кнопку для меню",14,a.muted,false);
             how.setGravity(CENTER);fill(body,how);
@@ -789,19 +986,47 @@ public final class Main extends Design {
         if(app.data.current()!=null){
             if(element("stats")){
             space(body,19);
-            LinearLayout stats=row();stats.setBackground(a.round(a.card,24));pad(stats,3,14,3,14);
-            valuePing=metric(stats,"ping","Пинг",()->checkOne(app.data.current()));
-            divider(stats);rx=metric(stats,"down","Принято",this::sessionPanel);divider(stats);tx=metric(stats,"up","Отдано",this::sessionPanel);
-            fill(body,stats);
+            fill(body,statsCard());
             }
         }
         if(simple()&&app.data.current()!=null){
             space(body,22);
-            TextView change=label("Сменить сервер",15,a.primary,true);change.setGravity(CENTER);
-            change.setBackground(a.ripple(a.card,26));action(change,null,()->page(1));add(body,change,F,52);
+            add(body,changeButton(),F,52);
             speedGraph();return;
         }
         space(body,17);
+        fill(body,shortcutCard());
+        if(app.data.current()!=null)speedGraph();
+    }
+    private TextView stateTitle(){
+        TextView t=label("",26,a.ink,true);
+        t.setTypeface(Typeface.create(Typeface.DEFAULT,900,false));
+        t.setGravity(CENTER);t.setLetterSpacing(-.032f);fit(t,17,26);
+        t.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        blocks.put("status",t);return t;
+    }
+    private LinearLayout chip(){
+        serverChip=row();serverChip.setBackground(a.ripple(a.soft,28));pad(serverChip,16,0,13,0);
+        subtitle=label("",14,a.primary,true);subtitle.setGravity(CENTER);
+        subtitle.setMaxWidth(d(Math.min(340,Math.max(145,getResources().getConfiguration().screenWidthDp-116))));
+        add(serverChip,subtitle,W,39);space(serverChip,8);
+        add(serverChip,a.icon(app.data.current()==null&&!app.data.hasUsable()?"plus":"next",a.primary,18),18,20);
+        action(serverChip,null,()->{
+            if(app.data.current()==null)primaryAction();else serverMenu(app.data.current());
+        });
+        blocks.put("server",serverChip);return serverChip;
+    }
+    private LinearLayout statsCard(){
+        LinearLayout stats=row();stats.setBackground(a.round(a.card,24));pad(stats,3,14,3,14);
+        valuePing=metric(stats,"ping","Пинг",()->checkOne(app.data.current()));
+        divider(stats);rx=metric(stats,"down","Принято",this::sessionPanel);divider(stats);tx=metric(stats,"up","Отдано",this::sessionPanel);
+        blocks.put("stats",stats);return stats;
+    }
+    private TextView changeButton(){
+        TextView change=label("Сменить сервер",15,a.primary,true);change.setGravity(CENTER);
+        change.setBackground(a.ripple(a.card,26));action(change,null,()->page(1));blocks.put("list",change);return change;
+    }
+    private LinearLayout shortcutCard(){
         Vault.Entry selected=app.data.current();
         LinearLayout shortcut=row();shortcut.setBackground(a.ripple(a.card,23));pad(shortcut,16,13,16,13);
         View icon=a.icon("server",a.primary,22);icon.setBackground(a.round(a.tint,22));add(shortcut,icon,44,44);space(shortcut,12);
@@ -809,15 +1034,14 @@ public final class Main extends Design {
         fill(words,label(selected==null?"Выбрать сервер":selected.source.isEmpty()?"Сменить сервер":app.data.feedNames.get(selected.source),16,a.ink,true));space(words,3);
         String note=selected==null?"Серверы и подписки":selected.p.protocol+"  ·  "+selected.p.transport;
         fill(words,label(note,13,a.muted,false));add(shortcut,words,0,W,1);add(shortcut,a.icon("next",a.primary,21),25,25);
-        action(shortcut,"Открыть список серверов",()->page(1));fill(body,shortcut);
-        if(selected!=null)speedGraph();
+        action(shortcut,"Открыть список серверов",()->page(1));blocks.put("list",shortcut);return shortcut;
     }
     // Always the last block of the home screen.
     private void speedGraph(){
         if(!element("graph"))return;
         graph=new Charts.Speed(this);
         LinearLayout.LayoutParams place=new LinearLayout.LayoutParams(F,d(74));place.topMargin=d(12);
-        body.addView(graph,place);action(graph,"Тест скорости",this::speedMenu);
+        body.addView(graph,place);action(graph,"Тест скорости",this::speedMenu);blocks.put("graph",graph);
     }
     // Errors keep their colour on wallpaper because they get a card of their own.
     private void noteBox(){

@@ -669,7 +669,7 @@ abstract class Panels extends Features {
     }
     private void about(){
         Sheet p=new Sheet("О Vela");
-        p.note("Версия 4.7.1 · Android · Xray-core 26.12.22 · sing-box 1.14.11-vela.1\n\nVela работает с твоими серверами. Ключи и подписки хранятся на устройстве в зашифрованном виде. Приложение не содержит рекламы и аналитики.");
+        p.note("Версия 4.7.2 · Android · Xray-core 26.12.22 · sing-box 1.14.11-vela.1\n\nVela работает с твоими серверами. Ключи и подписки хранятся на устройстве в зашифрованном виде. Приложение не содержит рекламы и аналитики.");
         fill(p.body,new SupportCard(this));space(p.body,16);
         p.note("Пинг показывает время HTTPS-запроса через сервер. В режиме строгой приватности проверка запускается вручную. Ошибка проверки не всегда означает, что VPN не работает.");
         p.note("Счётчики за сеанс приблизительные. Они включают запросы проверки. Чтобы блокировать трафик даже при остановке приложения, включи системную защиту в разделе «Защита при обрыве».");
@@ -844,6 +844,19 @@ abstract class Panels extends Features {
         s.show();
     }
     /** offer: opened right after the mode was enabled, so skip it when there is nothing to suggest. */
+    static final String[] SHIELDS={"Шифрование сервера","Без обхода VPN","Строгая приватность","Только надёжное шифрование","Подписки только через VPN",
+            "Блокировка без VPN в Android","Вход по биометрии","Цепочка из двух серверов"};
+    private boolean[] shieldSeen;
+    boolean[] shields(){
+        Vault.Entry current=app.data.current(),entry=app.data.entries.get(app.data.hop);
+        boolean chain=!app.data.hop.isEmpty()&&(current==null?entry!=null:Chain.problem(app.data,current.p)==null);
+        return new boolean[]{(current==null?Shield.NONE:Shield.level(current.p))>=Shield.TLS,app.guard(),app.privateMode(),Shield.strong(app.prefs),
+            Shield.feeds(app.prefs),app.lockdown,app.prefs.getBoolean("gate",false),chain};
+    }
+    ShieldMap shieldMap(boolean compact,boolean[] before){
+        String[] names=new String[SHIELDS.length];for(int i=0;i<names.length;i++)names[i]=tr(SHIELDS[i]);
+        ShieldMap map=new ShieldMap(a,names,shields(),before,compact);map.yes=tr("Включено");map.no=tr("Выключено");map.of=tr("из");return map;
+    }
     void shieldPanel(){
         Sheet s=new Sheet("Максимальная защита");
         protectSecret(s.dialog.getWindow());
@@ -851,20 +864,20 @@ abstract class Panels extends Features {
         Vault.Entry current=app.data.current(),entry=app.data.entries.get(app.data.hop);
         boolean gate=app.prefs.getBoolean("gate",false),on=app.state==App.ON||app.state==App.UNREACHABLE;
         int level=current==null?Shield.NONE:Shield.level(current.p);
-        boolean chain=!app.data.hop.isEmpty()&&(current==null?entry!=null:Chain.problem(app.data,current.p)==null);
         boolean strong=Shield.strong(app.prefs),feeds=Shield.feeds(app.prefs);
-        boolean[] done={level>=Shield.TLS,app.guard(),app.privateMode(),strong,feeds,app.lockdown,gate,chain};
+        boolean[] done=shields();boolean chain=done[7];
         int count=0;for(boolean x:done)if(x)count++;
+        ShieldMap map=shieldMap(false,shieldSeen);shieldSeen=done;
         s.group(tr("Включено")+" · "+count+" / "+done.length);
-        String[] names={"Шифрование сервера","Без обхода VPN","Строгая приватность","Только надёжное шифрование","Подписки только через VPN",
-            "Блокировка без VPN в Android","Вход по биометрии","Цепочка из двух серверов"};
         String[] tips={current==null?"Сервер не выбран":Shield.describe(current.p),"Весь трафик идёт в туннель, без исключений","DNS через VPN, без фоновых запросов и HWID",
             "Слабые и открытые серверы не запустятся","Провайдер подписки не увидит твой IP",
             app.policyKnown?(app.lockdown?"Включена":"Включи в настройках VPN"):"Проверяется при включённом VPN",gate?"Включён":"Включи в «Конфиденциальности»",
             chain&&entry!=null?tr("Вход")+" · "+entry.name():"Никто один не видит и тебя, и сайты"};
         Runnable[] jobs={null,this::guardSettings,this::privacyMode,()->toggleShield(Shield.STRONG,!strong),()->toggleShield(Shield.FEEDS,!feeds),
             this::guardPanel,this::vaultMenu,this::chainPanel};
-        for(int i=0;i<done.length;i++)s.item(i==7?"server":"shield",names[i],tips[i],i==0&&level<Shield.TLS&&current!=null?a.bad:a.primary,
+        map.onChoose(i->{if(jobs[i]!=null)s.dispatch(jobs[i]);});
+        LinearLayout.LayoutParams place=new LinearLayout.LayoutParams(F,d(296));s.body.addView(map,0,place);
+        for(int i=0;i<done.length;i++)s.item(i==7?"server":"shield",SHIELDS[i],tips[i],i==0&&level<Shield.TLS&&current!=null?a.bad:a.primary,
             done[i]?"check":jobs[i]==null?null:"next",jobs[i]);
         if(level==Shield.WEAK)s.note("У этого сервера один постоянный ключ. Если его украдут, записанный раньше трафик можно будет расшифровать.");
         if(on){
@@ -1049,6 +1062,7 @@ abstract class Panels extends Features {
     }
     abstract void launchOptions(Sheet s);
     abstract void modePanel();
+    abstract void arrange();
     abstract void stylePanel();
     abstract boolean minimalMode();
     abstract void settings();
@@ -1457,6 +1471,15 @@ abstract class Panels extends Features {
             s.submit("Диагностика",this::diagnostics);
         s.show();
     }
+    /** The number of enabled protections is visible without opening anything. */
+    private void shieldCard(LinearLayout page){
+        LinearLayout card=row();card.setBackground(a.ripple(a.tint,26));pad(card,12,12,14,12);
+        add(card,shieldMap(true,shields()),76,76);space(card,14);
+        LinearLayout words=col();fill(words,label("Максимальная защита",16,a.ink,true));space(words,4);
+        TextView tip=text("Шифрование, утечки и цепочка серверов",13,a.muted,false);tip.setMaxLines(2);fill(words,tip);
+        add(card,words,0,W,1);add(card,a.icon("next",a.primary,20),24,24);
+        action(card,"Максимальная защита",this::shieldPanel);space(page,4);fill(page,card);space(page,6);
+    }
     void settingsPage(LinearLayout page){
         Sheet p=new Sheet(page);
         p.item("palette","Режим Vela",minimalMode()?"Одна кнопка":app.prefs.getBoolean("simple",false)?"Простой":"Полный",this::modePanel);
@@ -1465,7 +1488,7 @@ abstract class Panels extends Features {
         p.group("Подключение");
         p.item("bolt","Соединение","Автоподключение, шторка и LAN",this::connection);
         p.item("gear","Туннель","Автонастройка, DNS и прокси",this::tunnelPanel);
-        p.item("shield","Максимальная защита","Шифрование, утечки и цепочка серверов",this::shieldPanel);
+        shieldCard(page);
         p.item("shield","Обход блокировок",app.data.access?(app.data.resolver.startsWith("tls:")?"Включён · DNS через TLS":"Включён · DNS через HTTPS"):"Россия и другие страны",this::accessPanel);
         p.item("globe","Правила маршрутов",app.guard()?"Без обхода VPN":app.data.routes.isEmpty()?"Всё через VPN":"Свои правила",this::routePanel);
         p.item("shield","Kill switch · Защита при обрыве",protectionStatus(),this::guardPanel);
@@ -1501,7 +1524,7 @@ abstract class Panels extends Features {
         p.item("globe","Язык · Language",app.prefs.getBoolean("en",false)?"English":"Русский",()->{
             app.prefs.edit().putBoolean("en",!app.prefs.getBoolean("en",false)).apply();recreate();
         });
-        p.item("info","О приложении","Vela 4.7.1 · Данные и лицензии",this::about);
+        p.item("info","О приложении","Vela 4.7.2 · Данные и лицензии",this::about);
         p.item("palette","Интерфейс","Тема, обои, часы и кнопки",this::stylePanel);
         p.item("ping","Тест скорости","Cloudflare · 5 MiB",this::speedMenu);
     }

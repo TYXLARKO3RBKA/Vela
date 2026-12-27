@@ -4,12 +4,20 @@ import android.content.SharedPreferences;
 import android.graphics.*;
 import android.view.View;
 
-/** Wallpaper behind the whole interface: slow drops that merge and split, or a photo.
- * Drops move only while the screen is visible and in focus. */
+/** Wallpaper behind the whole interface: slow drops that merge and split, a scene or a photo.
+ * It moves only while the screen is visible and in focus. */
 final class Backdrop extends View {
     static final String MODE="wall",SPEED="wallSpeed",SHADE="wallShade";
-    static final int OFF=0,PIXELS=1,SMOOTH=2,PHOTO=3;
-    static final String[] LABELS={"Без обоев","Пиксельные капли","Гладкие капли","Своё фото"};
+    static final int OFF=0,PIXELS=1,SMOOTH=2,PHOTO=3,MOVIE=4,FIRST=5,DAILY=FIRST+Scenes.NAMES.length;
+    static final String[] LABELS=new String[DAILY+1];
+    static{
+        System.arraycopy(new String[]{"Без обоев","Пиксельные капли","Гладкие капли","Своё фото","Своё видео или GIF"},0,LABELS,0,FIRST);
+        System.arraycopy(Scenes.NAMES,0,LABELS,FIRST,Scenes.NAMES.length);LABELS[DAILY]="Каждый день новые";
+    }
+    static boolean lively(int mode){return mode==PIXELS||mode==SMOOTH||mode>=FIRST;}
+    /** The daily choice turns into a real scene. Everything else stays as it is. */
+    static int resolve(int mode,long day){return mode==DAILY?FIRST+(int)Math.floorMod(day,(long)Scenes.NAMES.length):mode;}
+    private static long today(){return java.time.LocalDate.now().toEpochDay();}
     static final int DROPS=8;
     // Radius, horizontal and vertical angular speed, phases. No common period, so the picture does not repeat.
     private static final float[][] ORBIT={
@@ -26,12 +34,16 @@ final class Backdrop extends View {
     private int[] pixels;
     private float[] field;
     private final float[] drops=new float[DROPS*3];
+    private final int[] bright=new int[Scenes.HUES],pale=new int[Scenes.HUES];
+    private Scenes scene;private int sceneMode=-1;
+    private final App app;
+    private long counted=-1,countedAt;private float traffic;
     private boolean moving;
     private double clock=8;
     private long last;
     private final Runnable tick=this::invalidate;
     Backdrop(Art a,SharedPreferences p){
-        super(a.ctx);density=a.ctx.getResources().getDisplayMetrics().density;
+        super(a.ctx);app=(App)a.ctx.getApplicationContext();density=a.ctx.getResources().getDisplayMetrics().density;
         colors(a.bg,a.ink,a.muted,a.primary,accent(a,p));speed(speed(p));
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);setVisibility(GONE);
     }
@@ -41,6 +53,14 @@ final class Backdrop extends View {
         lively=Tint.drop(back,accent,new int[]{ink,muted},LIVELY);
         quiet=Tint.drop(back,accent,new int[]{ink,muted,primary},QUIET);
         if(Tint.contrast(quiet,back)>Tint.contrast(lively,back))quiet=lively;
+        // The scenes use several hues. Each one obeys the same contrast limits.
+        float[] v=new float[3];Tint.hsv(accent,v);
+        for(int i=0;i<Scenes.HUES;i++){
+            int c=i==0?accent:Tint.hsv(v[0]+(i==1?48:i==2?-62:150),Math.max(.42f,v[1]),v[2]);
+            bright[i]=i==0?lively:Tint.drop(back,c,new int[]{ink,muted},LIVELY);
+            pale[i]=i==0?quiet:Tint.drop(back,c,new int[]{ink,muted,primary},QUIET);
+            if(Tint.contrast(pale[i],back)>Tint.contrast(bright[i],back))pale[i]=bright[i];
+        }
         bg=back;invalidate();
     }
     static int accent(Art a,SharedPreferences p){
@@ -57,13 +77,16 @@ final class Backdrop extends View {
     static int graph(App app){return Rate.percent(app.prefs.getInt(Rate.BACKGROUND,on(app)?0:100));}
     static int speed(SharedPreferences p){return Math.max(20,Math.min(300,p.getInt(SPEED,100)));}
     void speed(int percent){speed=percent/100f;}
-    void show(int next,boolean animate){
+    boolean traffic(){return moving&&mode==FIRST+Scenes.TRAFFIC;}
+    void show(int choice,boolean animate){
+        int next=resolve(choice,today());
         if(next!=mode){
-            mode=next;setVisibility(mode==OFF?GONE:VISIBLE);
+            mode=next;setVisibility(mode==OFF||mode==MOVIE?GONE:VISIBLE);
+            if(scene!=null&&sceneMode!=mode){scene.drop();scene=null;sceneMode=-1;}
             if(mode!=PIXELS&&mode!=SMOOTH){grid=null;pixels=null;field=null;columns=0;}
             invalidate();
         }
-        boolean run=animate&&(mode==PIXELS||mode==SMOOTH);
+        boolean run=animate&&lively(mode);
         if(run==moving)return;
         moving=run;last=0;removeCallbacks(tick);
         if(moving)invalidate();
@@ -107,7 +130,7 @@ final class Backdrop extends View {
     }
     @Override protected void onDraw(Canvas c){
         int w=getWidth(),h=getHeight();
-        if(mode==OFF||w<8||h<8)return;
+        if(mode==OFF||mode==MOVIE||w<8||h<8)return;
         if(mode==PHOTO){
             if(photo==null)return;
             float z=Math.max((float)w/photo.getWidth(),(float)h/photo.getHeight());
@@ -116,12 +139,14 @@ final class Backdrop extends View {
             c.drawColor(bg&0xffffff|Math.round(shade*2.55f)<<24);
             return;
         }
+        float passed=0;
         if(moving){
             long now=android.os.SystemClock.uptimeMillis();
-            float passed=last==0?0:Math.min(100,now-last)/1000f;
+            passed=last==0?0:Math.min(100,now-last)/1000f;
             clock+=passed*speed;depth=calm?Math.min(1,depth+passed*2.2f):Math.max(0,depth-passed*2.2f);
             last=now;
         }
+        if(mode>=FIRST){scene(c,w,h,passed*speed);return;}
         float size=Math.max(3*density,(float)Math.sqrt((double)w*h/CELLS));
         int across=(int)Math.ceil(w/size),down=(int)Math.ceil(h/size);
         if(grid==null||across!=columns||down!=rows||size!=cell){
@@ -136,5 +161,23 @@ final class Backdrop extends View {
         c.drawBitmap(grid,null,place,paint);
         if(moving){removeCallbacks(tick);postDelayed(tick,FRAME);}
     }
-    @Override protected void onDetachedFromWindow(){moving=false;removeCallbacks(tick);super.onDetachedFromWindow();}
+    private void scene(Canvas c,int w,int h,float passed){
+        if(scene==null){scene=Scenes.make(mode-FIRST,density);sceneMode=mode;if(!moving)scene.demo();}
+        scene.bg=bg;for(int i=0;i<Scenes.HUES;i++)scene.hue[i]=Tint.mix(bright[i],pale[i],depth);
+        scene.t=clock;if(mode==FIRST+Scenes.TRAFFIC)scene.traffic=measure();
+        scene.size(w,h);scene.draw(c,passed);
+        if(moving){removeCallbacks(tick);postDelayed(tick,scene.frame());}
+    }
+    /** 1 KB/s is silence, 20 MB/s is full height. */
+    static float loudness(double bytesPerSecond){
+        return bytesPerSecond<=1000?0:(float)Math.max(0,Math.min(1,Math.log10(bytesPerSecond/1000)/4.3));
+    }
+    private float measure(){
+        long now=android.os.SystemClock.uptimeMillis(),sum=app.rx+app.tx;
+        if(app.state!=App.ON){counted=-1;return traffic=0;}
+        if(counted<0||sum<counted){counted=sum;countedAt=now;return traffic;}
+        if(now-countedAt>=900){traffic=loudness((sum-counted)*1000d/(now-countedAt));counted=sum;countedAt=now;}
+        return traffic;
+    }
+    @Override protected void onDetachedFromWindow(){if(scene!=null){scene.drop();scene=null;sceneMode=-1;}moving=false;removeCallbacks(tick);super.onDetachedFromWindow();}
 }
