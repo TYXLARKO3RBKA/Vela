@@ -1,0 +1,826 @@
+package io.vela.client;
+
+import android.content.*;
+import android.graphics.*;
+import android.net.Uri;
+import android.util.AtomicFile;
+import android.view.*;
+import android.widget.*;
+import java.util.*;
+import java.io.*;
+
+/** Local presentation settings. Wallpaper uses a sampled, re-encoded private copy. */
+abstract class Design extends HomeEditor {
+    static final int CLIP=141;
+    static File clipFile(Context context){return new File(context.getNoBackupFilesDir(),"welcome.mp4");}
+    abstract void sceneChanged();
+    void scene(int mode){
+        app.prefs.edit().putInt("scene",mode).apply();sceneChanged();
+    }
+    void scenePanel(){
+        Sheet s=new Sheet("Живой фон");
+        int mode=app.prefs.getInt("scene",0);
+        s.note("Для блока «Горы и часы». Выбери статичный фон, чтобы отключить анимацию.");
+        s.item("moon","Статичный фон","Горы или выбранное фото",a.primary,mode==0?"check":null,()->scene(0));
+        s.item("refresh","Горы по времени","Рассвет, день, закат и ночь",a.primary,mode==1?"check":"next",this::sunPanel);
+        s.item("file","Выбрать видео","MP4 до 48 МБ · без звука · по кругу",()->{
+            try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("video/mp4").addCategory(Intent.CATEGORY_OPENABLE),CLIP);}
+            catch(ActivityNotFoundException e){app.message("Выбор файла недоступен");}
+        });
+        if(clipFile(this).isFile()){
+            s.item("power","Моё видео","Затемнение видео",a.primary,mode==2?"check":"next",this::clipPanel);
+            s.item("close","Удалить копию видео","Оригинал останется на устройстве",()->{
+                if(mode==2)scene(0);
+                if(!clipFile(this).delete())app.message("Не удалось удалить копию");
+            });
+        }
+        s.show();
+    }
+    SeekBar sceneBar(Sheet s,String name,int min,int max,int value,boolean hour){
+        TextView t=label("",16,a.ink,true);add(s.body,t,F,30);
+        SeekBar bar=new SeekBar(this);bar.setContentDescription(tr(name));bar.setMax(max-min);
+        bar.setProgress(value-min);
+        Slider listener=new Slider(){
+            public void onProgressChanged(SeekBar b,int v,boolean user){
+                t.setText(tr(name)+"   "+(hour?String.format(Locale.ROOT,"%02d:00",v+min):(v+min)+"%"));
+            }
+        };
+        bar.setOnSeekBarChangeListener(listener);listener.onProgressChanged(bar,bar.getProgress(),false);add(s.body,bar,F,46);return bar;
+    }
+    void saveSky(int sky,int sunrise,int sunset,boolean animate,Weather.City city){
+        SharedPreferences.Editor e=app.prefs.edit().putInt("sunrise",sunrise).putInt("sunset",sunset)
+                .putBoolean("skyMotion",animate).putInt("sky",sky);
+        e.apply();app.weather.reset();
+        if(city!=null||sky!=Weather.CITY)app.city.choose(app,city);
+        scene(Daylight.CYCLE);
+        if(minimalMode())app.message("Горы видны в простом и полном режимах");
+    }
+    void cityPanel(int rise,int set,boolean animate){
+        Sheet s=new Sheet("Погода по городу");protectSecret(s.dialog.getWindow());
+        s.note("Open-Meteo получит название города при поиске и округлённые координаты города для прогноза. Запросы идут только через подключённый защищённый VPN. Геолокация телефона не нужна.");
+        s.note("Обновление раз в 30 минут при открытых горах. Выбор ручной погоды удалит сохранённый город.");
+        EditText query=input("Название города",false);protectField(query);s.afterClose=()->clearField(query);query.setContentDescription(tr("Название города"));fill(s.body,query);space(s.body,10);
+        TextView info=text("",14,a.muted,false);fill(s.body,info);
+        LinearLayout results=col();
+        LinearLayout search=button("Найти город","globe",true,()->{});
+        add(s.body,search,F,49);fill(s.body,results);
+        action(search,"Найти город",()->{
+            String name=HomeStyle.clean(query.getText().toString(),52);
+            Benchmark b=Weather.tunnel(app);
+            if(name.length()<2){info.setText(tr("Введи название города"));return;}
+            if(b==null){info.setText(tr("Сначала подключи защищённый VPN"));return;}
+            results.removeAllViews();search.setEnabled(false);info.setText(tr("Ищем город…"));
+            boolean en=app.prefs.getBoolean("en",false);
+            int revision=app.weather.revision();
+            app.probes.execute(()->{
+                List<Weather.City> list=new ArrayList<>();
+                boolean ok=true;
+                try{list.addAll(Weather.search(app,b,name,en,revision));}catch(Exception failed){ok=false;}
+                boolean success=ok;
+                app.ui.post(()->{
+                    if(isDestroyed()||sealed||s.closing||!s.dialog.isShowing())return;
+                    search.setEnabled(true);
+                    if(!success||revision!=app.weather.revision()||Weather.tunnel(app)!=b){info.setText(tr("Погода недоступна. Проверь подключение."));return;}
+                    info.setText(tr(list.isEmpty()?"Город не найден":"Выбери город"));
+                    for(Weather.City city:list){
+                        TextView place=text(city.label,15,a.ink,true);pad(place,10,14,10,14);
+                        place.setBackground(a.ripple(a.tint,18));space(results,5);fill(results,place);
+                        action(place,null,()->s.dispatch(()->saveSky(Weather.CITY,rise,set,animate,city)));
+                    }
+                });
+            });
+        });s.show();
+    }
+    void sunPanel(){
+        Sheet s=new Sheet("Горы по времени");
+        int[] values={app.prefs.getInt("sky",Weather.CLOUD),app.prefs.getInt("sunrise",6),
+                app.prefs.getInt("sunset",19),Calendar.getInstance().get(Calendar.HOUR_OF_DAY)};
+        Welcome sample=new Welcome(a);add(s.body,sample,F,138);
+        TextView[] chips=new TextView[5];
+        TextView preview=label("",14,a.primary,true);preview.setGravity(CENTER);add(s.body,preview,F,32);
+        Runnable paint=()->{
+            sample.preview(values[0],values[1],values[2],values[3]);
+            preview.setText(tr("Предпросмотр")+"  ·  "+String.format(Locale.ROOT,"%02d:00",values[3])+"  ·  "+
+                tr(Weather.LABELS[values[0]]));
+            for(int i=0;i<chips.length;i++){
+                TextView chip=chips[i];if(chip==null)continue;
+                boolean selected=values[0]==i;chip.setSelected(selected);
+                chip.setBackground(a.ripple(selected?a.primary:a.tint,20));
+                chip.setTextColor(selected?a.onPrimary:a.ink);
+            }
+        };
+        SeekBar timeline=new SeekBar(this);timeline.setMax(23);timeline.setProgress(values[3]);timeline.setContentDescription(tr("Предпросмотр"));
+        timeline.setOnSeekBarChangeListener(new Slider(){
+            public void onProgressChanged(SeekBar bar,int v,boolean user){values[3]=v;paint.run();}
+        });add(s.body,timeline,F,38);
+        LinearLayout sky=row();
+        for(int i=0;i<chips.length;i++){
+            int skyIndex=i;
+            TextView t=chips[i]=label(Weather.LABELS[i],13,a.ink,true);t.setGravity(CENTER);
+            fit(t,10,13);action(t,null,()->{values[0]=skyIndex;paint.run();});
+            add(sky,t,0,42,1);if(i+1<chips.length)space(sky,3);
+        }
+        add(s.body,sky,F,42);space(s.body,6);
+        Switch animate=new Switch(this);animate.setText(tr("Движение погоды"));
+        animate.setTextColor(a.ink);animate.setChecked(app.prefs.getBoolean("skyMotion",true));
+        animate.setOnCheckedChangeListener((btn,on)->{sample.previewMotion=on;sample.invalidate();});
+        add(s.body,animate,F,48);
+        String city=app.city.get()==null?"":app.city.get().label;
+        if(!city.isEmpty())protectSecret(s.dialog.getWindow());
+        if(app.privateMode())s.item("globe","Погода по городу","Приостановлено",this::privacyMode);
+        else s.item("globe","Погода по городу",city.isEmpty()?"Open-Meteo · через VPN":city+(app.weather.status.isEmpty()?"":" · "+tr(app.weather.status)),
+            ()->cityPanel(values[1],values[2],animate.isChecked()));
+        s.note("Время берём с телефона. Ползунок под горами меняет только предпросмотр.");
+        for(int j=1;j<=2;j++){
+            int index=j,min=j==1?0:12;
+            String name=j==1?"Рассвет":"Закат";
+            TextView label=label("",15,a.ink,true);add(s.body,label,F,26);
+            SeekBar hour=new SeekBar(this);hour.setMax(11);hour.setProgress(values[j]-min);hour.setContentDescription(tr(name));
+            Slider change=new Slider(){
+                public void onProgressChanged(SeekBar bar,int v,boolean user){
+                    values[index]=v+min;
+                    label.setText(tr(name)+"  ·  "+String.format(Locale.ROOT,"%02d:00",values[index]));
+                    paint.run();
+                }
+            };
+            hour.setOnSeekBarChangeListener(change);change.onProgressChanged(hour,hour.getProgress(),false);add(s.body,hour,F,38);
+        }
+        s.submit("Включить",()->saveSky(values[0],values[1],values[2],animate.isChecked(),null));
+        s.show();
+    }
+    void clipPanel(){
+        Sheet s=new Sheet("Моё видео");
+        SeekBar shade=sceneBar(s,"Затемнение видео",0,85,app.prefs.getInt("clipShade",40),false);
+        s.submit("Включить",()->{app.prefs.edit().putInt("clipShade",shade.getProgress()).apply();scene(2);});s.show();
+    }
+    private void importClip(Uri uri){
+        if(!"content".equals(uri.getScheme()))return;
+        app.message("Проверяю видео…");
+        app.io.execute(()->{
+            File temp=null;
+            try{
+                temp=File.createTempFile("clip",".mp4",getNoBackupFilesDir());
+                try(InputStream in=getContentResolver().openInputStream(uri);FileOutputStream out=new FileOutputStream(temp)){
+                    byte[] buf=new byte[65536];int total=0;
+                    for(int n;(n=in.read(buf))!=-1;){
+                        if((total+=n)>48*1024*1024)throw new IOException();
+                        out.write(buf,0,n);
+                    }
+                }
+                android.media.MediaMetadataRetriever meta=new android.media.MediaMetadataRetriever();
+                try(FileInputStream in=new FileInputStream(temp)){
+                    meta.setDataSource(in.getFD());
+                    if(!"video/mp4".equals(meta.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_MIMETYPE))
+                      ||meta.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO)==null)throw new IOException();
+                    Bitmap frame=meta.getScaledFrameAtTime(0,0,320,180);
+                    if(frame==null)throw new IOException();
+                    frame.recycle();
+                }finally{meta.release();}
+                if(!temp.renameTo(clipFile(this)))throw new IOException();
+                app.ui.post(()->{
+                    app.prefs.edit().putInt("scene",2).apply();
+                    if(!isDestroyed()){sceneChanged();app.message("Моё видео");}
+                });
+            }catch(Exception e){app.ui.post(()->app.message("Выбери MP4 до 48 МБ"));}
+            finally{if(temp!=null)temp.delete();}
+        });
+    }
+    static final int WALL=104;
+    static final String[] ROLES={"Фон","Карточки","Акцент","Текст","Успех","Ошибка"};
+    private File image(){return new File(getNoBackupFilesDir(),"welcome.jpg");}
+    abstract void wallChanged();
+    private boolean wallRequested;
+    private int wallTicket;
+    void dropWall(){
+        wallRequested=false;wallTicket++;app.wallpaper=null;
+    }
+    void readWall(){
+        if(app.wallpaper!=null||wallRequested)return;
+        wallRequested=true;
+        int ticket=++wallTicket;
+        File file=image();
+        app.io.execute(()->{
+            try{
+                Bitmap photo=stored(file);
+                if(photo==null)return;
+                app.ui.post(()->{
+                    if(ticket!=wallTicket||isDestroyed())return;
+                    app.wallpaper=photo;wallChanged();
+                });
+            }catch(Exception ignored){}
+        });
+    }
+    private static Bitmap stored(File file)throws IOException{
+        AtomicFile store=new AtomicFile(file);
+        if(!file.exists()&&!new File(file+".bak").exists())return null;
+        BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
+        try(FileInputStream in=store.openRead()){
+            if(in.getChannel().size()>10L*Profile.LIMIT)throw new IOException();
+            BitmapFactory.decodeStream(in,null,o);
+        }
+        checkDimensions(o);
+        try(FileInputStream in=store.openRead()){
+            Bitmap photo=BitmapFactory.decodeStream(in,null,o);
+            if(photo==null)throw new IOException();
+            return photo;
+        }
+    }
+    static final int PAPER=143;
+    private File paperFile(){return new File(getNoBackupFilesDir(),"backdrop.jpg");}
+    abstract Backdrop backdrop();
+    abstract void paperChanged();
+    private boolean photoRequested;
+    private int photoTicket;
+    void dropPhoto(){
+        if(!photoRequested)return;
+        photoRequested=false;photoTicket++;
+        if(backdrop()!=null)backdrop().photo(null,0);
+    }
+    void readPhoto(){
+        if(photoRequested)return;
+        photoRequested=true;int ticket=++photoTicket;
+        loadPaper((photo,percent)->{
+            if(ticket==photoTicket&&backdrop()!=null)backdrop().photo(photo,percent);
+        });
+    }
+    /** The callback runs on the main thread. Nothing is reported if there is no photo. */
+    private void loadPaper(java.util.function.ObjIntConsumer<Bitmap> ready){
+        File file=paperFile();int saved=app.prefs.getInt(Backdrop.SHADE,-1),bg=a.bg,ink=a.ink;
+        app.io.execute(()->{
+            try{
+                Bitmap photo=stored(file);
+                if(photo==null)return;
+                int percent=saved;
+                if(percent<0||percent>85){
+                    // Cover the photo only as much as the text needs.
+                    Bitmap small=Bitmap.createScaledBitmap(photo,24,40,true);
+                    int[] dots=new int[24*40];small.getPixels(dots,0,24,0,0,24,40);percent=Tint.shade(dots,bg,ink);
+                }
+                int shade=percent;
+                app.ui.post(()->{if(!isDestroyed())ready.accept(photo,shade);});
+            }catch(Exception ignored){}
+        });
+    }
+    /** Reads any photo Android can open, turns it upright and drops its metadata. */
+    private Bitmap open(Uri uri)throws IOException{
+        if(!"content".equals(uri.getScheme()))throw new IOException();
+        return ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(),uri),(decoder,info,source)->{
+            int w=info.getSize().getWidth(),h=info.getSize().getHeight(),n=1;
+            while(Math.max(w,h)/n>1900)n*=2;
+            decoder.setTargetSampleSize(n);decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+        });
+    }
+    private void importPaper(Uri uri){
+        app.io.execute(()->{
+            AtomicFile store=new AtomicFile(paperFile());
+            try{
+                Bitmap photo=open(uri);
+                FileOutputStream out=store.startWrite();
+                try{if(!photo.compress(Bitmap.CompressFormat.JPEG,90,out))throw new IOException();store.finishWrite(out);}
+                catch(Exception ex){store.failWrite(out);throw ex;}
+                app.ui.post(()->{
+                    app.prefs.edit().putInt(Backdrop.MODE,Backdrop.PHOTO).remove(Backdrop.SHADE).apply();
+                    if(!isDestroyed()){dropPhoto();paperChanged();}
+                    app.message("Обои изменены");
+                });
+            }catch(Exception ex){app.ui.post(()->app.message("Не удалось открыть изображение"));}
+        });
+    }
+    private void pickImage(int request){
+        try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),request);}
+        catch(ActivityNotFoundException ex){app.message("Выбор файла недоступен");}
+    }
+    private SeekBar bar(LinearLayout body,String name,int min,int max,int value,java.util.function.IntConsumer change){
+        LinearLayout line=row();pad(line,7,10,7,0);add(line,text(name,15,a.ink,true),0,W,1);
+        TextView shown=label(value+"%",15,a.primary,true);shown.setGravity(Gravity.END|MID);add(line,shown,57,26);fill(body,line);
+        SeekBar bar=new SeekBar(this);bar.setContentDescription(tr(name));bar.setMax(max-min);bar.setProgress(value-min);
+        bar.setOnSeekBarChangeListener(new Slider(){
+            public void onProgressChanged(SeekBar b,int v,boolean user){shown.setText((v+min)+"%");if(user)change.accept(v+min);}
+        });
+        add(body,bar,F,44);return bar;
+    }
+    /** A small screen on top of real wallpaper. */
+    private FrameLayout stage(Backdrop live){
+        FrameLayout demo=new FrameLayout(this);
+        demo.setOutlineProvider(new ViewOutlineProvider(){
+            public void getOutline(View v,Outline out){out.setRoundRect(0,0,v.getWidth(),v.getHeight(),d(24));}
+        });
+        demo.setClipToOutline(true);demo.setBackgroundColor(a.bg);
+        demo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        demo.addView(live,F,F);return demo;
+    }
+    void paperPanel(){
+        Sheet s=new Sheet("Обои");
+        int[] mode={Backdrop.mode(app.prefs)},speed={Backdrop.speed(app.prefs)},shade={app.prefs.getInt(Backdrop.SHADE,-1)};
+        Backdrop live=new Backdrop(a,app.prefs);
+        FrameLayout demo=stage(live);
+        LinearLayout tile=row();tile.setBackground(a.round(a.card,18));pad(tile,14,0,12,0);
+        TextView title=label("Подключено",20,a.ink,true),pill=label("VPN",12,a.onPrimary,true);title.setGravity(CENTER);pill.setGravity(CENTER);
+        pill.setBackground(a.round(a.primary,16));add(tile,label("Амстердам",15,a.ink,true),0,W,1);add(tile,pill,50,28);
+        FrameLayout.LayoutParams low=new FrameLayout.LayoutParams(F,d(52),Gravity.BOTTOM);low.setMargins(d(14),0,d(14),d(14));
+        FrameLayout.LayoutParams top=new FrameLayout.LayoutParams(F,d(40),Gravity.TOP);top.topMargin=d(34);
+        demo.addView(title,top);demo.addView(tile,low);add(s.body,demo,F,184);space(s.body,12);
+        LinearLayout controls=col();
+        TextView[] chips=new TextView[Backdrop.LABELS.length];
+        Runnable[] paint={null};
+        paint[0]=()->{
+            for(int i=0;i<chips.length;i++){
+                boolean on=mode[0]==i;chips[i].setSelected(on);
+                chips[i].setBackground(a.ripple(on?a.primary:a.tint,22));chips[i].setTextColor(on?a.onPrimary:a.ink);
+            }
+            live.show(mode[0],android.animation.ValueAnimator.areAnimatorsEnabled());
+            controls.removeAllViews();Sheet part=new Sheet(controls);
+            if(mode[0]==Backdrop.PIXELS||mode[0]==Backdrop.SMOOTH){
+                bar(controls,"Скорость капель",20,300,speed[0],v->{speed[0]=v;live.speed(v);});
+                part.item("palette","Цвет капель","Берётся из палитры. Можно выбрать свой",()->s.dispatch(()->{savePaper(mode[0],speed[0],shade[0]);colorPanel();}));
+            }else if(mode[0]==Backdrop.PHOTO){
+                SeekBar cover=bar(controls,"Приглушить фото",0,85,Math.max(0,shade[0]),v->{shade[0]=v;live.shade(v);});
+                loadPaper((photo,percent)->{
+                    if(s.closing)return;
+                    int now=shade[0]<0?percent:shade[0];
+                    live.photo(photo,now);cover.setProgress(now);
+                });
+                part.item("file","Выбрать другое фото",null,()->s.dispatch(()->pickImage(PAPER)));
+            }
+        };
+        for(int r=0;r<2;r++){
+            LinearLayout line=row();
+            for(int k=0;k<2;k++){
+                int i=r*2+k;TextView chip=chips[i]=label(Backdrop.LABELS[i],15,a.ink,true);chip.setGravity(CENTER);pad(chip,8,0,8,0);fit(chip,11,15);
+                action(chip,null,()->{
+                    if(i==Backdrop.PHOTO&&!paperFile().isFile()){s.dispatch(()->pickImage(PAPER));return;}
+                    mode[0]=i;paint[0].run();
+                });
+                if(k==1)space(line,7);add(line,chip,0,48,1);
+            }
+            fill(s.body,line);space(s.body,7);
+        }
+        fill(s.body,controls);paint[0].run();
+        s.note(app.lite()?"В лёгком режиме обои скрыты.":"Капли движутся, только пока открыта Vela, и замирают при энергосбережении. Копия фото хранится на телефоне без геометки.");
+        s.submit("Поставить",()->savePaper(mode[0],speed[0],shade[0]));
+        s.show();
+    }
+    private void savePaper(int mode,int speed,int shade){
+        SharedPreferences.Editor e=app.prefs.edit().putInt(Backdrop.MODE,mode).putInt(Backdrop.SPEED,speed);
+        if(shade>=0)e.putInt(Backdrop.SHADE,shade);
+        e.apply();dropPhoto();paperChanged();
+    }
+    private static final String[] PARTS={"Фон","Карточки","Акцент"};
+    private static final String[] SETS={"Небо","Ночь","Неон","Лес","Закат","Слива"};
+    private static final int[][] TRIOS={{0xffa9acb0,0xffd3d7dc,0xff80c8ff},{0xff08141f,0xff14232f,0xff80c8ff},{0xff120b1f,0xff22133a,0xffff4fa3},
+        {0xffe6f0e4,0xffffffff,0xff2f9d5f},{0xffffe9dc,0xfffff8f3,0xffff7a45},{0xffe9e3fb,0xffffffff,0xff7a55e0}};
+    private static final int[] QUICK={0xffffffff,0xffa9acb0,0xff80c8ff,0xff8f6bff,0xffff6fb0,0xffffa53c,0xff2fbf83,0xff10131c};
+    static void forgetTrio(SharedPreferences.Editor e){for(int i=0;i<3;i++)e.remove("tri"+i);}
+    /** Three colours in, a readable theme out. Text, success and error colours follow from the three. */
+    void colorPanel(){
+        Sheet s=new Sheet("Свои цвета");
+        boolean own=app.prefs.getInt("palette",4)==5;
+        int[] pick={a.bg,a.card,own?a.primary:Backdrop.accent(a,app.prefs)};
+        if(own)for(int i=0;i<3;i++)pick[i]=app.prefs.getInt("tri"+i,pick[i]);
+        int[] active={2};boolean[] typing={false};
+        Backdrop live=new Backdrop(a,app.prefs);
+        FrameLayout demo=stage(live);
+        TextView title=label("Подключено",20,a.ink,true);title.setGravity(CENTER);
+        LinearLayout tile=row();pad(tile,14,0,12,0);
+        TextView place=label("Амстердам",15,a.ink,true),lag=label("32 мс",14,a.good,true),pill=label("VPN",12,a.onPrimary,true);pill.setGravity(CENTER);
+        add(tile,place,0,W,1);add(tile,lag,W,W);space(tile,11);add(tile,pill,50,28);
+        FrameLayout.LayoutParams low=new FrameLayout.LayoutParams(F,d(52),Gravity.BOTTOM);low.setMargins(d(14),0,d(14),d(14));
+        FrameLayout.LayoutParams top=new FrameLayout.LayoutParams(F,d(40),Gravity.TOP);top.topMargin=d(8);
+        demo.addView(title,top);demo.addView(tile,low);add(s.body,demo,F,118);space(s.body,11);
+        int wall=Backdrop.mode(app.prefs);
+        live.show(wall==Backdrop.SMOOTH?wall:Backdrop.PIXELS,android.animation.ValueAnimator.areAnimatorsEnabled());
+        TextView[] chips=new TextView[3];
+        EditText hex=input("#RRGGBB",false);hex.setSingleLine(true);hex.setGravity(MID|Gravity.START);hex.setContentDescription(tr("Цвет HEX"));
+        hex.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(7)});
+        Runnable paint=()->{
+            int[] c=Tint.theme(pick[0],pick[1],pick[2]);
+            demo.setBackgroundColor(c[0]);live.colors(c[0],c[3],Tint.mix(c[3],c[1],.18),c[2],pick[2]);
+            title.setTextColor(c[3]);place.setTextColor(c[3]);lag.setTextColor(c[4]);
+            tile.setBackground(a.round(c[1],18));pill.setBackground(a.round(c[2],16));pill.setTextColor(Tint.pole(c[2]));
+            for(int i=0;i<3;i++){
+                boolean on=active[0]==i;TextView v=chips[i];
+                android.graphics.drawable.GradientDrawable box=a.round(pick[i],18);box.setStroke(d(on?3:1),on?a.ink:a.edge);
+                v.setSelected(on);v.setText((on?"✓ ":"")+tr(PARTS[i]));v.setTextColor(Tint.pole(pick[i]));v.setBackground(box);
+            }
+            if(!typing[0]){typing[0]=true;hex.setText(hex(pick[active[0]]));hex.setSelection(hex.length());typing[0]=false;}
+        };
+        ColorField field=new ColorField(a,v->{pick[active[0]]=v;paint.run();});
+        field.setContentDescription(tr("Палитра. Точный цвет можно ввести ниже"));
+        Runnable jump=()->{field.show(pick[active[0]]);paint.run();};
+        LinearLayout parts=row();
+        for(int i=0;i<3;i++){
+            int n=i;TextView v=chips[i]=label(PARTS[i],15,a.ink,true);v.setGravity(CENTER);fit(v,11,15);
+            action(v,PARTS[i],()->{active[0]=n;jump.run();});
+            if(i>0)space(parts,7);add(parts,v,0,54,1);
+        }
+        fill(s.body,parts);space(s.body,8);add(s.body,field,F,208);space(s.body,4);
+        LinearLayout dots=row();
+        for(int color:QUICK){
+            LinearLayout cell=row();cell.setGravity(CENTER);View dot=new View(this);
+            android.graphics.drawable.GradientDrawable round=a.round(color,16);round.setStroke(Math.max(1,d(1)),a.edge);dot.setBackground(round);
+            add(cell,dot,31,31);action(cell,hex(color),()->{pick[active[0]]=color;jump.run();});add(dots,cell,0,44,1);
+        }
+        fill(s.body,dots);space(s.body,6);
+        add(s.body,hex,F,50);
+        watch(hex,v->{
+            if(typing[0]||!v.matches("#?[0-9a-fA-F]{6}"))return;
+            pick[active[0]]=0xff000000|Integer.parseInt(v.startsWith("#")?v.substring(1):v,16);
+            typing[0]=true;jump.run();typing[0]=false;
+        });
+        s.group("Готовые наборы");
+        for(int r=0;r<2;r++){
+            LinearLayout line=row();
+            for(int k=0;k<3;k++){
+                int i=r*3+k;LinearLayout set=row();set.setGravity(CENTER);set.setBackground(a.ripple(a.tint,18));pad(set,4,0,4,0);
+                for(int color:TRIOS[i]){View dot=new View(this);dot.setBackground(a.round(color,6));add(set,dot,12,12);space(set,2);}
+                space(set,3);TextView name=label(SETS[i],13,a.ink,true);name.setGravity(MID);add(set,name,W,24);
+                action(set,SETS[i],()->{System.arraycopy(TRIOS[i],0,pick,0,3);jump.run();});
+                if(k>0)space(line,6);add(line,set,0,46,1);
+            }
+            fill(s.body,line);space(s.body,6);
+        }
+        s.submit("Сохранить",()->{
+            int[] c=Tint.theme(pick[0],pick[1],pick[2]);
+            SharedPreferences.Editor e=app.prefs.edit().putInt("palette",5);
+            for(int i=0;i<3;i++)e.putInt("tri"+i,pick[i]);
+            for(int i=0;i<c.length;i++)e.putInt("ink"+i,c[i]);
+            e.apply();Quick.update(app);recreate();
+        });
+        space(s.body,8);
+        s.note("Цвет текста Vela подберёт сама. Если карточки или акцент сливаются с фоном, она немного их подправит.");
+        s.item("edit","Редактор темы","Все шесть цветов вручную",this::editor);
+        jump.run();s.show();
+    }
+    private static void checkDimensions(BitmapFactory.Options o)throws IOException{
+        int w=o.outWidth,h=o.outHeight;
+        if(w<1||h<1||w>16384||h>16384||(long)w*h>85000000L)throw new IOException();
+        o.inSampleSize=1;while(Math.max(w,h)/o.inSampleSize>1900)o.inSampleSize*=2;
+        o.inJustDecodeBounds=false;
+    }
+    void wallpaper(Uri uri){
+        app.io.execute(()->{
+            AtomicFile store=new AtomicFile(image());
+            try{
+                Bitmap result=null;
+                if(uri==null)store.delete();
+                else {
+                    result=open(uri);
+                    FileOutputStream out=store.startWrite();
+                    try{if(!result.compress(Bitmap.CompressFormat.JPEG,90,out))throw new IOException();store.finishWrite(out);}
+                    catch(Exception ex){store.failWrite(out);throw ex;}
+                }
+                Bitmap photo=result;
+                app.ui.post(()->{dropWall();if(!app.lite()&&!isDestroyed()&&getWindow().getDecorView().isShown())app.wallpaper=photo;app.prefs.edit().putInt("scene",0).apply();if(!isDestroyed())sceneChanged();app.message("Обои изменены");});
+            }catch(Exception ex){app.ui.post(()->app.message("Не удалось открыть изображение"));}
+        });
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request==CLIP&&result==RESULT_OK&&data!=null&&data.getData()!=null)importClip(data.getData());
+        if(request==PAPER&&result==RESULT_OK&&data!=null&&data.getData()!=null)importPaper(data.getData());
+        if(request==WALL&&result==RESULT_OK&&data!=null&&data.getData()!=null)wallpaper(data.getData());
+    }
+    private void toggle(Sheet s,String name,String key,boolean fallback){
+        LinearLayout l=row();pad(l,7,0,7,0);add(l,text(name,16,a.ink,true),0,W,1);
+        Switch b=new Switch(this);b.setChecked(app.prefs.getBoolean(key,fallback));b.setContentDescription(name);
+        b.setOnCheckedChangeListener((btn,v)->{
+            app.prefs.edit().putBoolean(key,v).apply();
+            if("shieldScreen".equals(key))protectWindows(s.dialog.getWindow());
+            changedStyle();
+        });
+        add(l,b,W,52);action(l,null,b::toggle);fill(s.body,l);
+    }
+    abstract void changedStyle();
+    void protectWindows(Window window){
+        int flag=WindowManager.LayoutParams.FLAG_SECURE;
+        if(noPhotos()){getWindow().addFlags(flag);window.addFlags(flag);}
+        else {getWindow().clearFlags(flag);window.clearFlags(flag);}
+    }
+    void palettes(){
+        Sheet s=new Sheet("Палитра");
+        int selected=app.prefs.getInt("palette",4);
+        for(int i=0;i<App.PALETTES.length;i++){
+            if(i==3&&android.os.Build.VERSION.SDK_INT<31)continue;
+            int index=i;
+            Art sample=new Art(this,app,i);
+            LinearLayout line=row();line.setGravity(MID);pad(line,14,0,14,0);
+            line.setBackground(a.ripple(i==selected?a.soft:a.card,24));
+            for(int color:new int[]{sample.primary,sample.soft,sample.ink}){
+                View dot=new View(this);dot.setBackground(a.round(color,14));add(line,dot,22,22);space(line,4);
+            }
+            space(line,12);add(line,label(App.PALETTES[i],16,a.ink,true),0,W,1);
+            if(i==selected)add(line,a.icon("check",a.primary,21),24,24);
+            action(line,App.PALETTES[i],()->s.dispatch(()->{
+                if(index==5&&(selected==5||!app.prefs.contains("ink0"))){colorPanel();return;}
+                app.prefs.edit().putInt("palette",index).apply();Quick.update(app);recreate();
+            }));
+            add(s.body,line,F,54);space(s.body,5);
+        }
+        s.show();
+    }
+    private static final String BACKUP="themeBefore";
+    void themeShare(){
+        Sheet s=new Sheet("Тема по QR-коду");
+        String code;
+        try{
+            code=ThemeCode.encode(app.prefs.getAll());
+            com.google.zxing.common.BitMatrix m=new com.google.zxing.qrcode.QRCodeWriter()
+                .encode(code,com.google.zxing.BarcodeFormat.QR_CODE,0,0);
+            int side=m.getWidth(),scale=Math.max(1,d(230)/side);
+            Bitmap qr=Bitmap.createBitmap(side,side,Bitmap.Config.ARGB_8888);
+            for(int y=0;y<side;y++)for(int x=0;x<side;x++)qr.setPixel(x,y,m.get(x,y)?Color.BLACK:Color.WHITE);
+            ImageView image=new ImageView(this);image.setImageBitmap(Bitmap.createScaledBitmap(qr,side*scale,side*scale,false));
+            image.setScaleType(ImageView.ScaleType.CENTER);image.setContentDescription(tr("QR-код темы"));
+            image.setBackgroundColor(Color.WHITE);add(s.body,image,F,246);space(s.body,12);
+        }catch(Exception e){app.message("Не удалось создать код темы");return;}
+        s.note("В коде только цвета, стиль часов и анимации. Ник, своё приветствие, фото, видео, серверы и ключи в него не попадают.");
+        s.item("link","Отправить код текстом",null,()->{
+            try{startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,code),null));}
+            catch(ActivityNotFoundException e){app.message("Нет приложения для отправки");}
+        });
+        s.item("paste","Вставить код из буфера",null,()->{
+            android.content.ClipData clip=getSystemService(android.content.ClipboardManager.class).getPrimaryClip();
+            CharSequence value=clip!=null&&clip.getItemCount()>0?clip.getItemAt(0).getText():null;
+            if(value!=null&&ThemeCode.matches(value.toString()))importTheme(value.toString());
+            else app.message("В буфере нет кода темы Vela");
+        });
+        String old=app.prefs.getString(BACKUP,"");
+        if(!old.isEmpty())s.item("refresh","Вернуть прежнюю тему",null,()->importTheme(old));
+        s.submit("Сканировать чужую тему",this::cameraScan);s.show();
+    }
+    @Override void importTheme(String code){
+        java.util.Map<String,Integer> theme;
+        try{
+            theme=ThemeCode.decode(code);
+            if(theme.get("palette")==5){
+                int[] inks=new int[6];
+                for(int i=0;i<6;i++)inks[i]=theme.get("ink"+i);
+                Profile.need(readable(inks),"Цвета сливаются. Выбери более контрастную пару.");
+            }
+        }catch(Profile.Problem bad){app.message(bad.getMessage());return;}
+        Sheet s=new Sheet("Применить тему?");
+        int palette=theme.get("palette");
+        s.group(tr("Палитра")+" · "+tr(App.PALETTES[palette]));
+        LinearLayout dots=row();dots.setGravity(CENTER);
+        Art sample=palette==5?null:new Art(this,app,palette);
+        java.util.List<Integer> colors=new java.util.ArrayList<>();
+        if(sample==null)for(int i=0;i<6;i++)colors.add(theme.get("ink"+i));
+        else java.util.Collections.addAll(colors,sample.bg,sample.card,sample.primary,sample.ink,sample.good,sample.bad);
+        for(int color:colors){View dot=new View(this);dot.setBackground(a.round(color,19));add(dots,dot,38,38);space(dots,6);}
+        fill(s.body,dots);space(s.body,14);
+        s.note("Изменятся только оформление и анимации. Серверы, правила и защита останутся прежними.");
+        s.submit("Применить",()->{
+            SharedPreferences.Editor edit=app.prefs.edit();
+            try{edit.putString(BACKUP,ThemeCode.encode(app.prefs.getAll()));}catch(Exception e){edit.remove(BACKUP);}
+            for(java.util.Map.Entry<String,Integer> row:theme.entrySet())
+                if(row.getValue()==null)edit.remove(row.getKey());else edit.putInt(row.getKey(),row.getValue());
+            forgetTrio(edit);
+            if(!edit.commit()){app.message("Не удалось сохранить настройку");return;}
+            Quick.update(app);recreate();
+        });s.show();
+    }
+    private int snowChoice(){return Tuning.index(app.prefs,Snowfall.KEY,Snowfall.LABELS.length);}
+    void snowPanel(){
+        Sheet s=new Sheet("Снег на фоне");
+        for(int i=0;i<Snowfall.LABELS.length;i++){
+            int pick=i;
+            s.item("moon",Snowfall.LABELS[i],i==Snowfall.WINTER?"Лёгкий снег с декабря по февраль":null,a.primary,snowChoice()==i?"check":null,()->{
+                app.prefs.edit().putInt(Snowfall.KEY,pick).apply();changedStyle();
+            });
+        }
+        s.note("Снег идёт позади карточек, пока открыта Vela. Он замирает при энергосбережении и скрыт в лёгком режиме или если в Android отключены анимации.");
+        s.show();
+    }
+    void iconPanel(){
+        Sheet s=new Sheet("Иконка приложения");
+        int selected=Launcher.index(this);
+        for(int i=0;i<Launcher.ICONS.length;i++){
+            int index=i;
+            LinearLayout line=row();line.setGravity(MID);pad(line,10,5,12,5);
+            line.setBackground(a.ripple(i==selected?a.soft:a.card,25));
+            ImageView image=new ImageView(this);image.setImageResource(Launcher.ICONS[i]);add(line,image,52,52);space(line,16);
+            add(line,label(Launcher.NAMES[i],16,a.ink,true),0,W,1);
+            if(i==selected)add(line,a.icon("check",a.primary,23),26,26);
+            action(line,Launcher.NAMES[i],()->s.dispatch(()->{
+                try{Launcher.change(this,index);app.message("Иконка изменена");}
+                catch(RuntimeException failure){app.message("Не удалось сменить иконку");}
+            }));
+            add(s.body,line,F,72);space(s.body,6);
+        }
+        s.note("Лаунчер может обновить значок с задержкой. Иногда ярлык нужно заново вынести на рабочий стол.");
+        s.show();
+    }
+    void widgetPanel(){
+        Sheet s=new Sheet("Виджет Vela");
+        LinearLayout preview=row();preview.setGravity(CENTER);
+        try{
+            View widget=Quick.widget(app,a,240).apply(this,preview);
+            widget.setOnClickListener(null);add(preview,widget,240,72);
+            add(s.body,preview,F,106);
+        }catch(RuntimeException ignored){}
+        s.note("На виджете виден статус VPN. Нажатие переключает соединение с учётом блокировки приложения. Имя сервера скрыто.");
+        s.note("Удерживай свободное место на рабочем столе и выбери «Виджеты» → Vela.");
+        android.appwidget.AppWidgetManager wm=android.appwidget.AppWidgetManager.getInstance(this);
+        if(wm!=null&&wm.isRequestPinAppWidgetSupported())
+            s.submit("Добавить на рабочий стол",()->{
+                try{if(wm.requestPinAppWidget(new ComponentName(this,Quick.class),null,null))return;}
+                catch(RuntimeException ignored){}
+                app.message("Выбери Vela в меню виджетов Android");
+            });
+        s.show();
+    }
+    void motionPanel(){
+        Sheet s=new Sheet("Анимация подключения");
+        int[] state={app.prefs.getInt("powerMotion",0),app.prefs.getInt("powerTempo",100)};
+        FrameLayout sample=new FrameLayout(this);add(s.body,sample,F,181);
+        TextView[] choices=new TextView[Power.MOTIONS.length];
+        SeekBar speed=new SeekBar(this);speed.setMax(150);speed.setProgress(state[1]-50);
+        speed.setContentDescription(tr("Скорость кнопки"));
+        TextView rate=label("",15,a.ink,true);rate.setGravity(CENTER);
+        Runnable paint=()->{
+            sample.removeAllViews();
+            Power preview=new Power(a,"main",state[0],state[1]);
+            preview.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            preview.setClickable(false);preview.show(App.STARTING,"",true);
+            sample.addView(preview,F,F);
+            for(int i=0;i<choices.length;i++){
+                boolean on=i==state[0];
+                choices[i].setSelected(on);
+                choices[i].setBackground(a.ripple(on?a.primary:a.tint,23));
+                choices[i].setTextColor(on?a.onPrimary:a.ink);
+            }
+            speed.setEnabled(state[0]!=4);
+            rate.setText(state[0]==4?tr("Без анимации"):tr("Скорость кнопки")+"  ·  "+state[1]+"%");
+        };
+        for(int i=0;i<choices.length;i++){
+            int k=i;
+            TextView t=choices[i]=label(Power.MOTIONS[i],15,a.ink,true);
+            t.setGravity(CENTER);action(t,null,()->{state[0]=k;paint.run();});add(s.body,t,F,44);space(s.body,5);
+        }
+        add(s.body,rate,F,30);add(s.body,speed,F,42);
+        speed.setOnSeekBarChangeListener(new Slider(){
+            public void onProgressChanged(SeekBar bar,int v,boolean user){
+                state[1]=50+v;rate.setText(tr("Скорость кнопки")+"  ·  "+state[1]+"%");
+            }
+            public void onStopTrackingTouch(SeekBar bar){paint.run();}
+        });
+        paint.run();s.submit("Сохранить",()->{
+            app.prefs.edit().putInt("powerMotion",state[0]).putInt("powerTempo",state[1]).apply();
+            recreate();
+        });s.show();
+    }
+    void stylePanel(){
+        Sheet s=new Sheet("Интерфейс");
+        s.group("Оформление");
+        s.item("moon","Тема",App.THEMES[app.prefs.getInt("mode",0)],()->choices("Тема","mode",App.THEMES,"moon"));
+        int type=app.prefs.getInt("palette",4);
+        if(type<0||type>=App.PALETTES.length)type=4;
+        s.item("palette","Палитра",type==5?"Свои цвета":App.PALETTES[type],this::palettes);
+        s.item("edit","Свои цвета","Палитра и три цвета",this::colorPanel);
+        s.item("file","Обои",Backdrop.LABELS[Backdrop.mode(app.prefs)],this::paperPanel);
+        s.item("qr","Тема по QR-коду","Поделиться своей или применить чужую",this::themeShare);
+        s.item("moon","Живой фон","Карточка с часами: горы, погода и видео",this::scenePanel);
+        s.item("moon","Снег на фоне",Snowfall.LABELS[snowChoice()],this::snowPanel);
+        s.item("apps","Иконка приложения",Launcher.NAMES[Launcher.index(this)],this::iconPanel);
+        s.item("power","Анимация подключения",Power.MOTIONS[app.prefs.getInt("powerMotion",0)],this::motionPanel);
+        s.item("bolt","Виджет Vela","Управление с рабочего стола",this::widgetPanel);
+        s.item("power","Режим Vela","Одна кнопка, простой или полный",this::modePanel);
+        s.item("palette","Главный экран","Приветствие, часы и ON/OFF",()->homeEditor(0));
+        s.item("file","Обои приветствия","Фото в карточке с часами",()->pickImage(WALL));
+        if(app.wallpaper!=null||image().isFile())s.item("refresh","Вернуть горы",null,()->wallpaper(null));
+        s.item("ping","График скорости","Прозрачность и единицы скорости",this::chartSettings);
+        s.group("Кнопки и приватность");
+        toggle(s,"Плавающая кнопка в серверах","floating",true);
+        boolean pulse=app.prefs.getBoolean(Pulse.KEY,false);
+        s.item("bolt","Вибрация VPN","Разный рисунок для подключения, обрыва и отключения",a.primary,pulse?"check":null,()->{
+            app.prefs.edit().putBoolean(Pulse.KEY,!pulse).apply();
+            if(!pulse)Pulse.play(this,App.STARTING,App.ON,true);
+            stylePanel();
+        });
+        if(app.prefs.getBoolean("gate",false))s.note("При защите входа снимки экрана заблокированы.");
+        else toggle(s,"Блокировать снимки экрана","shieldScreen",true);
+        s.group("Скорость анимаций");
+        TextView speed=label("",17,a.ink,true);speed.setGravity(CENTER);add(s.body,speed,F,31);
+        SeekBar slider=new SeekBar(this);slider.setContentDescription("Скорость анимаций");slider.setMax(49);
+        slider.setOnSeekBarChangeListener(new Slider(){
+            public void onProgressChanged(SeekBar b,int v,boolean user){speed.setText(String.format(Locale.ROOT,"%.1f×",(v+1)/10f));}
+        });
+        slider.setProgress(app.prefs.getInt("motion",10)-1);
+        speed.setText(String.format(Locale.ROOT,"%.1f×",(slider.getProgress()+1)/10f));add(s.body,slider,F,40);
+        LinearLayout presets=row();
+        for(int i:new int[]{5,10,15,20,50}){
+            TextView t=label(String.format(Locale.ROOT,"%.1f×",i/10f),13,a.primary,true);t.setGravity(CENTER);t.setBackground(a.ripple(a.tint,18));
+            action(t,null,()->slider.setProgress(i-1));add(presets,t,0,38,1);space(presets,3);
+        }
+        fill(s.body,presets);
+        s.submit("Сохранить скорость",()->{app.prefs.edit().putInt("motion",slider.getProgress()+1).apply();recreate();});
+        s.show();
+    }
+    void chartSettings(){
+        Sheet s=new Sheet("График скорости");
+        LinearLayout frame=col();frame.setBackground(a.round(a.bg,23));pad(frame,10,10,10,10);
+        Charts.Speed sample=new Charts.Speed(this);Rate.example(sample.series);
+        sample.setVisibility(View.VISIBLE);add(frame,sample,F,74);fill(s.body,frame);
+        boolean[] bits={app.prefs.getBoolean(Rate.BITS,true)};
+        int[] values={Backdrop.graph(app),Rate.percent(app.prefs.getInt(Rate.CONTENT,0))};
+        Runnable preview=()->sample.style(values[0],values[1],bits[0]);
+        String[] labels={"Прозрачность фона","Прозрачность цифр и линий"};
+        for(int i=0;i<2;i++){
+            int index=i;
+            LinearLayout line=row();pad(line,7,12,7,1);
+            TextView title=text(labels[i],15,a.ink,true);add(line,title,0,W,1);
+            TextView value=label(values[i]+"%",15,a.primary,true);value.setGravity(Gravity.END|MID);
+            add(line,value,57,32);fill(s.body,line);
+            SeekBar slider=new SeekBar(this);slider.setContentDescription(tr(labels[i]));slider.setMax(100);
+            slider.setProgress(values[i]);slider.setProgressTintList(android.content.res.ColorStateList.valueOf(a.primary));
+            slider.setThumbTintList(android.content.res.ColorStateList.valueOf(a.primary));
+            slider.setOnSeekBarChangeListener(new Slider(){
+                public void onProgressChanged(SeekBar bar,int v,boolean user){
+                    values[index]=v;value.setText(v+"%");preview.run();
+                }
+            });
+            add(s.body,slider,F,48);
+        }
+        s.note("При 100% прозрачности цифр и линий график скрыт.");
+        s.group("Единицы скорости");
+        LinearLayout units=row();TextView[] choices={label("бит/с",15,a.ink,true),label("Б/с",15,a.ink,true)};
+        Runnable update=()->{
+            for(int i=0;i<2;i++){
+                boolean on=(i==0)==bits[0];
+                choices[i].setSelected(on);choices[i].setTextColor(on?a.onPrimary:a.ink);
+                choices[i].setBackground(a.ripple(on?a.primary:a.tint,23));
+            }
+            preview.run();
+        };
+        for(int i=0;i<2;i++){
+            boolean bit=i==0;
+            choices[i].setGravity(CENTER);action(choices[i],null,()->{bits[0]=bit;update.run();});
+            if(i==1)space(units,8);add(units,choices[i],0,46,1);
+        }
+        update.run();fill(s.body,units);
+        s.submit("Сохранить",()->{
+            app.prefs.edit().putInt(Rate.BACKGROUND,values[0]).putInt(Rate.CONTENT,values[1]).putBoolean(Rate.BITS,bits[0]).apply();
+            changedStyle();
+        });
+        s.show();
+    }
+    abstract static class Slider implements SeekBar.OnSeekBarChangeListener{
+        public void onStartTrackingTouch(SeekBar bar){}
+        public void onStopTrackingTouch(SeekBar bar){}
+    }
+    void editor(){
+        Sheet s=new Sheet("Редактор темы");
+        int[] c={a.bg,a.card,a.primary,a.ink,a.good,a.bad};
+        LinearLayout demo=col();pad(demo,13,16,13,16);
+        LinearLayout tile=row();pad(tile,11,0,11,0);
+        TextView preview=label("Vela",19,a.ink,true),lag=label("32 мс",14,a.good,true),pill=label("VPN",12,a.onPrimary,true);
+        pill.setGravity(CENTER);add(tile,preview,0,W,1);add(tile,lag,W,W);space(tile,12);add(tile,pill,53,30);add(demo,tile,F,64);
+        add(s.body,demo,F,96);space(s.body,9);
+        TextView[] chips=new TextView[6];int[] selected={2};
+        for(int r=0;r<2;r++){LinearLayout row=row();for(int k=0;k<3;k++){
+            int i=r*3+k;TextView v=chips[i]=label(ROLES[i],14,a.ink,true);v.setGravity(CENTER);fit(v,11,14);
+            add(row,v,0,44,1);if(k<2)space(row,6);
+        }fill(s.body,row);space(s.body,6);}
+        LinearLayout line=row();EditText hex=input("#RRGGBB",false);hex.setSingleLine(true);hex.setContentDescription("Цвет HEX");
+        add(line,hex,0,51,1);space(line,6);TextView apply=label("Применить",14,a.primary,true);apply.setGravity(CENTER);apply.setBackground(a.ripple(a.tint,18));add(line,apply,108,48);fill(s.body,line);
+        SeekBar[] rgb=new SeekBar[3];boolean[] moving={false};
+        TextView contrast=text("",13,a.muted,false);
+        Runnable paint=()->{
+            demo.setBackground(a.round(c[0],22));tile.setBackground(a.round(c[1],16));
+            preview.setTextColor(c[3]);lag.setTextColor(c[4]);pill.setTextColor(Art.foreground(c[2]));pill.setBackground(a.round(c[2],20));
+            for(int i=0;i<6;i++){
+                TextView v=chips[i];v.setText((selected[0]==i?"✓ ":"")+ROLES[i]);v.setTextColor(Art.foreground(c[i]));v.setBackground(a.round(c[i],14));
+            }
+            hex.setText(String.format(Locale.ROOT,"#%06X",c[selected[0]]&0xffffff));
+            contrast.setText(readable(c)?"Цвета текста различимы на фоне и карточках.":"Усиль контраст текста и акцента с фоном и карточками.");
+        };
+        Runnable select=()->{moving[0]=true;for(int i=0;i<3;i++)rgb[i].setProgress((c[selected[0]]>>(16-8*i))&255);moving[0]=false;paint.run();};
+        for(int i=0;i<3;i++){
+            LinearLayout l=row();TextView t=label("RGB".substring(i,i+1),14,a.ink,true);t.setGravity(CENTER);add(l,t,32,45);
+            SeekBar bar=rgb[i]=new SeekBar(this);bar.setContentDescription(t.getText());bar.setMax(255);
+            bar.setOnSeekBarChangeListener(new Slider(){public void onProgressChanged(SeekBar b,int v,boolean user){
+                if(moving[0])return;c[selected[0]]=Color.rgb(rgb[0].getProgress(),rgb[1].getProgress(),rgb[2].getProgress());paint.run();
+            }});add(l,bar,0,44,1);fill(s.body,l);
+        }
+        action(apply,null,()->{String v=hex.getText().toString().trim();if(!v.matches("#?[0-9a-fA-F]{6}")){hex.setError("Например #6750A4");return;}
+            c[selected[0]]=Color.parseColor(v.startsWith("#")?v:"#"+v);select.run();});
+        for(int i=0;i<6;i++){int n=i;action(chips[i],null,()->{selected[0]=n;select.run();});}
+        fill(s.body,contrast);space(s.body,9);select.run();
+        LinearLayout more=button("Приветствие, часы и ON/OFF",null,false,()->homeEditor(0));
+        add(s.body,more,F,46);space(s.body,8);
+        add(s.body,button("Сохранить тему",null,true,()->{
+            if(!readable(c)){contrast.setText("Цвета сливаются. Выбери более контрастную пару.");return;}
+            SharedPreferences.Editor prefs=app.prefs.edit();
+            for(int i=0;i<c.length;i++)prefs.putInt("ink"+i,c[i]);
+            forgetTrio(prefs);prefs.putInt("palette",5).apply();Quick.update(app);s.dialog.dismiss();recreate();
+        }),F,52);
+        s.show();
+    }
+    static boolean readable(int[] c){
+        for(int i:new int[]{0,1})for(int j:new int[]{2,3}){
+            double x=Color.luminance(c[i])+.05,y=Color.luminance(c[j])+.05;
+            if(Math.max(x,y)/Math.min(x,y)<(j==2?3:4.5))return false;
+        }
+        return true;
+    }
+}

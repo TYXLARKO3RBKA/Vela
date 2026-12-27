@@ -1,0 +1,35 @@
+name: Build test APK
+# Manual run only. The key is created for one run and never leaves the runner,
+# so this APK is for testing and cannot update an installed Vela Beta.
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Build and sign with a one-time key
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          python3 tests/release-guard.py
+          bash tests/storage.sh
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          export KEYPASS="$(openssl rand -hex 24)"
+          VELA_BETA=1 bash build.sh
+          python3 tests/android-package.py build/arm64-v8a/Vela.apk
+          mkdir -p out
+          cp build/arm64-v8a/Vela.apk out/Vela-test-arm64.apk
+          (cd out && sha256sum Vela-test-arm64.apk | tee SHA256.txt)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Vela-test-apk
+          path: out/
+          if-no-files-found: error
+          retention-days: 7

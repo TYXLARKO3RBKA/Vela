@@ -1,0 +1,35 @@
+name: Vela regression tests
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  storage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - run: |
+          export PATH="$JAVA_HOME_21_X64/bin:$PATH"
+          bash tests/storage.sh
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Inspect source and run Android regression tests without signing secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          python3 tests/release-guard.py
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          VELA_UNSIGNED_ONLY=1 bash build.sh
+          apk="$PWD/build/arm64-v8a/aligned.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 "$apk"
+          python3 tests/android-package.py "$apk"
+          VELA_BETA=0 VELA_APK="$apk" bash tests/android.sh

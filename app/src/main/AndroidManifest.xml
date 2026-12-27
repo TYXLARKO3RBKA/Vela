@@ -1,0 +1,93 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.vela.client" android:versionCode="42" android:versionName="4.7.1">
+    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <queries>
+        <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
+    </queries>
+    <application android:name=".App" android:allowBackup="false" android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/private_data" android:usesCleartextTraffic="false" android:extractNativeLibs="true"
+        android:label="Vela" android:theme="@style/VelaTheme" android:icon="@mipmap/launcher" android:supportsRtl="true">
+        <activity android:name=".Main" android:exported="true" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize">
+        </activity>
+        <activity-alias android:name="io.vela.client.Icon0" android:targetActivity="io.vela.client.Main" android:enabled="true"
+            android:exported="true" android:icon="@mipmap/launcher">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name="io.vela.client.Icon1" android:targetActivity="io.vela.client.Main" android:enabled="false"
+            android:exported="true" android:icon="@mipmap/alpine">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name="io.vela.client.Icon2" android:targetActivity="io.vela.client.Main" android:enabled="false"
+            android:exported="true" android:icon="@mipmap/orbit">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name="io.vela.client.Icon3" android:targetActivity="io.vela.client.Main" android:enabled="false"
+            android:exported="true" android:icon="@mipmap/dawn">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name="io.vela.client.Icon4" android:targetActivity="io.vela.client.Main" android:enabled="false"
+            android:exported="true" android:icon="@mipmap/mono">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity android:name=".Crash" android:process=":crash" android:exported="false" android:excludeFromRecents="true"/>
+        <service android:name=".Expiry" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
+        <service android:name=".Refresh" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
+        <receiver android:name=".Install" android:exported="false"/>
+        <receiver android:name=".Renewed" android:exported="false">
+            <intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter>
+        </receiver>
+        <activity android:name=".Quick$Entry" android:exported="false" android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay"/>
+        <receiver android:name=".Quick" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget"/>
+        </receiver>
+        <service android:name=".Quick$Switch" android:label="Vela" android:icon="@drawable/sail" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
+            <meta-data android:name="android.service.quicksettings.ACTIVE_TILE" android:value="true"/>
+        </service>
+        <service android:name=".CoreService$Proxy" android:process=":coreproxy" android:exported="false"/>
+        <service android:name=".CoreService$Probe" android:process=":coreprobe" android:exported="false"/>
+        <service android:name=".CoreService$Helper" android:process=":corehelper" android:exported="false"/>
+        <service android:name=".Share" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-started authenticated network proxy with a stop control"/>
+        </service>
+        <service android:name=".CoreService" android:process=":core" android:exported="false"/>
+        <service android:name=".CoreService$One" android:process=":core1" android:exported="false"/>
+        <service android:name=".CoreService$Two" android:process=":core2" android:exported="false"/>
+        <service android:name=".Tunnel" android:permission="android.permission.BIND_VPN_SERVICE" android:exported="false"
+            android:stopWithTask="false" android:foregroundServiceType="systemExempted">
+            <intent-filter><action android:name="android.net.VpnService"/></intent-filter>
+            <meta-data android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON" android:value="true"/>
+        </service>
+    </application>
+</manifest>

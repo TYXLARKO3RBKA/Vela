@@ -1,0 +1,2 @@
+# Откуда Vela берёт обновления. Одна строка с адресом репозитория.
+https://github.com/TYXLARKO3RBKA/Vela

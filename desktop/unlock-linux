@@ -1,0 +1,10 @@
+#!/bin/sh
+# Recovery after a crash. Only touch the dedicated Vela chain.
+set -eu
+for tool in /usr/sbin/iptables-nft /usr/sbin/ip6tables-nft; do
+  if "$tool" -w 2 -S VELA3_LOCK >/dev/null 2>&1; then
+    if "$tool" -w 2 -C OUTPUT -j VELA3_LOCK 2>/dev/null; then "$tool" -w 2 -D OUTPUT -j VELA3_LOCK; fi
+    "$tool" -w 2 -F VELA3_LOCK
+    "$tool" -w 2 -X VELA3_LOCK
+  fi
+done

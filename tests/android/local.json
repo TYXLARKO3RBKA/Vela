@@ -1,0 +1,1 @@
+{"inbounds":[{"listen":"127.0.0.1","port":18765,"protocol":"shadowsocks","settings":{"method":"aes-256-gcm","password":"demo-only-local","network":"tcp,udp"}}],"outbounds":[{"protocol":"freedom","settings":{"finalRules":[{"action":"allow","ip":["127.0.0.1"]}],"redirect":"127.0.0.1:19528"}}]}

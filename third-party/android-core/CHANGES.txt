@@ -1,0 +1,9 @@
+Vela 4.7.1 • 2026-12-27
+Source from 2dust/AndroidLibXrayLite v26.12.22, commit 00e805b705cb (LGPL-3.0).
+The library wrapper, go.mod and go.sum are unchanged. Upstream already uses
+golang.org/x/net v0.65.0 and golang.org/x/crypto v0.61.0. Built with Go 1.27.5.
+In Xray-core cb0b20ee851d (v26.12.22), Vela changes proxy/tun/tun_android.go
+to preserve the system descriptor even if nonblocking mode fails.
+The full replacement file is in ../xray-android/ under MPL-2.0.
+The build excludes the unused GeoIP and GeoSite data files.
+The original upstream source archives and their notices are retained.
