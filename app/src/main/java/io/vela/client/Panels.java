@@ -688,7 +688,7 @@ abstract class Panels extends Features {
     }
     void about(){
         Sheet p=new Sheet("О Vela");
-        p.note("Версия 5.0.2 · Android · Xray-core 26.12.22 · sing-box 1.14.11-vela.1\n\nVela работает с твоими серверами. Ключи и подписки хранятся на устройстве в зашифрованном виде. Приложение не содержит рекламы и аналитики.");
+        p.note("Версия 5.0.3 · Android · Xray-core 26.12.22 · sing-box 1.14.11-vela.1\n\nVela работает с твоими серверами. Ключи и подписки хранятся на устройстве в зашифрованном виде. Приложение не содержит рекламы и аналитики.");
         fill(p.body,new SupportCard(this));space(p.body,16);
         p.note("Пинг показывает время HTTPS-запроса через сервер. В режиме строгой приватности проверка запускается вручную. Ошибка проверки не всегда означает, что VPN не работает.");
         p.note("Счётчики за сеанс приблизительные. Они включают запросы проверки. Чтобы блокировать трафик даже при остановке приложения, включи системную защиту в разделе «Защита при обрыве».");
@@ -1548,7 +1548,7 @@ abstract class Panels extends Features {
         p.item("globe","Язык · Language",app.prefs.getBoolean("en",false)?"English":"Русский",()->{
             app.prefs.edit().putBoolean("en",!app.prefs.getBoolean("en",false)).apply();recreate();
         });
-        p.item("info","О приложении","Vela 5.0.2 · Данные и лицензии",this::about);
+        p.item("info","О приложении","Vela 5.0.3 · Данные и лицензии",this::about);
         p.item("palette","Интерфейс","Тема, обои, часы и кнопки",this::stylePanel);
         p.item("ping","Тест скорости","Cloudflare · 5 MiB",this::speedMenu);
         gather(page,a.card);

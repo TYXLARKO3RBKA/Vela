@@ -51,6 +51,7 @@ public final class App extends Application {
     int state=OFF,serial;
     long started,checkedAt=-1;
     volatile long rx,tx;
+    final Flow flow=new Flow();
     String lastError="";
     @Override public void onCreate() {
         super.onCreate();

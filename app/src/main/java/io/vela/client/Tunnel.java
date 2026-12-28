@@ -384,7 +384,7 @@ public class Tunnel extends VpnService {
         }
         if(intent!=null&&fromSystem)systemStart=true;
         if(foreground){refreshPolicy();resume();app.changed();return START_STICKY;}
-        updateVisibility();app.tunnel=this;app.rx=app.tx=0;
+        updateVisibility();app.tunnel=this;app.rx=app.tx=0;app.flow.clear();
         refreshPolicy();
         try{
             if(Build.VERSION.SDK_INT>=34)
@@ -891,7 +891,7 @@ public class Tunnel extends VpnService {
         }catch(RuntimeException ignored){}
         long down=Math.max(app.rx,plus(previousDown,rx)),up=Math.max(app.tx,plus(previousUp,tx));
         app.traffic.sample(down-app.rx,up-app.tx);
-        if(!closing){app.rx=down;app.tx=up;}
+        if(!closing){app.rx=down;app.tx=up;app.flow.add(SystemClock.elapsedRealtime(),down,up);}
     }
     private void finishTunnel(String error){
         if(closing)return;

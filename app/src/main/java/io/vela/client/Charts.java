@@ -9,7 +9,7 @@ import java.io.*;
 final class Charts {
     static final class Speed extends View {
         final Ui ui;
-        long at,rx,tx;
+        long at;
         private final Path trace=new Path();
         final long[][] series=new long[2][50];
         final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -41,13 +41,8 @@ final class Charts {
             setVisibility(contentAlpha==0?GONE:VISIBLE);
             long now=SystemClock.elapsedRealtime();
             if(contentAlpha==0){at=0;return;}
-            if(at!=0&&now-at>3500){at=0;for(long[] s:series)Arrays.fill(s,0);}
-            if(now-at<850)return;
-            for(int i=0;i<2;i++){
-                long[] s=series[i];System.arraycopy(s,1,s,0,s.length-1);
-                s[s.length-1]=at==0?0:Rate.perSecond(i==0?app.rx-rx:app.tx-tx,now-at);
-            }
-            rx=app.rx;tx=app.tx;at=now;invalidate();
+            if(at!=0&&now-at<850)return;
+            app.flow.fill(series,now);at=now;invalidate();
         }
         protected void onDraw(Canvas c){
             if(contentAlpha==0)return;
