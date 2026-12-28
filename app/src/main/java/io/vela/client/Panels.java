@@ -113,6 +113,23 @@ abstract class Panels extends Features {
         }
         app.add(s,false,null,this::report,this::plainWarning);
     }
+    /** A link that another program opened. Nothing is saved until the user has seen the server. */
+    void offer(String link){
+        if(!app.importable())return;
+        Profile.Batch batch;
+        try{
+            // A subscription has its own question.
+            if(Profile.importTarget(link).startsWith("https://")){accept(link);return;}
+            batch=Profile.review(link);
+        }catch(Exception invalid){app.message(invalid instanceof Profile.Problem?invalid.getMessage():"Не удалось распознать формат");return;}
+        Sheet s=new Sheet("Добавить сервер?");protectSecret(s.dialog.getWindow());
+        s.note("Ссылку открыла другая программа или сайт. Сервер видит, куда ты подключаешься. Добавляй только те, которым доверяешь.");
+        List<Profile> found=new ArrayList<>(batch.items.values());
+        for(Profile p:found.subList(0,Math.min(8,found.size())))s.item("server",p.label,p.protocol+" · "+p.host+":"+p.port,a.primary,null,null);
+        more(s,found.size());
+        s.submit("Добавить",()->{if(app.importable())accept(link);});
+        space(s.body,8);add(s.body,button("Отмена",null,false,s.dialog::dismiss),F,48);s.show();
+    }
     void loadSubscription(String link){
         app.add(link,false,()->askDevice(link),this::report,this::plainWarning);
     }
@@ -671,7 +688,7 @@ abstract class Panels extends Features {
     }
     void about(){
         Sheet p=new Sheet("О Vela");
-        p.note("Версия 5.0.0 · Android · Xray-core 26.12.22 · sing-box 1.14.11-vela.1\n\nVela работает с твоими серверами. Ключи и подписки хранятся на устройстве в зашифрованном виде. Приложение не содержит рекламы и аналитики.");
+        p.note("Версия 5.0.1 · Android · Xray-core 26.12.22 · sing-box 1.14.11-vela.1\n\nVela работает с твоими серверами. Ключи и подписки хранятся на устройстве в зашифрованном виде. Приложение не содержит рекламы и аналитики.");
         fill(p.body,new SupportCard(this));space(p.body,16);
         p.note("Пинг показывает время HTTPS-запроса через сервер. В режиме строгой приватности проверка запускается вручную. Ошибка проверки не всегда означает, что VPN не работает.");
         p.note("Счётчики за сеанс приблизительные. Они включают запросы проверки. Чтобы блокировать трафик даже при остановке приложения, включи системную защиту в разделе «Защита при обрыве».");
@@ -1531,7 +1548,7 @@ abstract class Panels extends Features {
         p.item("globe","Язык · Language",app.prefs.getBoolean("en",false)?"English":"Русский",()->{
             app.prefs.edit().putBoolean("en",!app.prefs.getBoolean("en",false)).apply();recreate();
         });
-        p.item("info","О приложении","Vela 5.0.0 · Данные и лицензии",this::about);
+        p.item("info","О приложении","Vela 5.0.1 · Данные и лицензии",this::about);
         p.item("palette","Интерфейс","Тема, обои, часы и кнопки",this::stylePanel);
         p.item("ping","Тест скорости","Cloudflare · 5 MiB",this::speedMenu);
         gather(page,a.card);

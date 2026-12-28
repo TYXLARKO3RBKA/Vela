@@ -11,6 +11,7 @@ public class V3Test {
         if(!p.id.equals(fromVault(p.link).id))throw new AssertionError("round trip");
         System.out.println("PASS "+p.protocol+" "+p.transport);return p;
     }
+    static void check(boolean ok,String why){if(!ok)throw new AssertionError(why);}
     interface Try{void run()throws Exception;}
     static void rejects(Try t){try{t.run();throw new AssertionError("accepted invalid input");}catch(Exception ok){}}
     public static void main(String[] args)throws Exception{
@@ -37,6 +38,18 @@ public class V3Test {
         String ovpn="client\ndev tun\nproto udp\nremote 127.0.0.1 1194\nremote-cert-tls server\n<ca>\n"+Files.readString(dir.resolve("demo.pem"))+"</ca>\n<auth-user-pass>\nuser\npassword\n</auth-user-pass>";
         Profile vpn=one(ovpn);rejects(()->batch(ovpn.replace(Files.readString(dir.resolve("demo.pem")),"/tmp/local.pem\n")));rejects(()->batch(ovpn+"\nup /tmp/script"));rejects(()->batch(ovpn+"\nca /tmp/file"));
         Files.writeString(dir.resolve("openvpn.json"),bridge.tuic(vpn).toString());
+        for(String weak:new String[]{"cipher none","data-ciphers NONE","data-ciphers none\nauth none","data-ciphers BF-CBC","auth MD5","auth none"}){
+            String text=ovpn+"\n"+weak;rejects(()->batch(text));
+            // A vault written by an older version must still open. The profile stays, but cannot start.
+            Profile old=fromVault("ovpn://"+Base64.getUrlEncoder().withoutPadding().encodeToString(text.getBytes("UTF-8")));
+            check(old.blocked&&old.tuic==null&&old.host.equals("127.0.0.1"),"weak OpenVPN is usable: "+weak);
+        }
+        String[][] good={{"data-ciphers aes-256-gcm:NONE:AES-256-CBC","[\"AES-256-GCM\"]"},{"cipher AES-256-CBC\nauth sha256","[\"AES-256-GCM\",\"AES-128-GCM\",\"CHACHA20-POLY1305\"]"},{"data-ciphers ?CHACHA20-POLY1305","[\"CHACHA20-POLY1305\"]"}};
+        for(int i=0;i<good.length;i++){
+            Profile p2=one(ovpn+"\n"+good[i][0]);JSONObject end=new JSONObject(p2.tuic);
+            check(end.getJSONArray("data_ciphers").toString().equals(good[i][1])&&!end.has("cipher"),"OpenVPN ciphers "+end);
+            Files.writeString(dir.resolve("openvpn"+i+".json"),bridge.tuic(p2).toString());
+        }
         for(int i=0;i<Options.CODES.length;i++)new Routes(Options.preset(i));
         int i=0;
         String locked=new Routes("direct 0.0.0.0/0\ndirect ::/0\ndirect udp:53\ndirect tcp:853")

@@ -6,7 +6,22 @@ import static io.vela.client.Profile.*;
 
 /** Single remote, TUN TLS client, inline material only. Never pass through scripts or paths. */
 final class Ovpn {
-    static Profile parse(String link)throws Exception{
+    private static final String MODERN="AES-256-GCM:AES-128-GCM:CHACHA20-POLY1305";
+    /** Ciphers the server may choose from. Empty when the profile allows only weak ones or none. */
+    private static Set<String> ciphers(Map<String,String> fields){
+        Set<String> out=new LinkedHashSet<>();
+        String old=fields.getOrDefault("cipher","").toUpperCase(Locale.ROOT);
+        // The old "cipher" is only a wish: today's servers agree on a modern one from the list.
+        String list=fields.containsKey("data-ciphers")?fields.get("data-ciphers").toUpperCase(Locale.ROOT).replace("DEFAULT",MODERN):
+            old.equals("NONE")?"":MODERN+":"+old;
+        for(String s:list.split(":")){
+            s=s.trim();if(s.startsWith("?"))s=s.substring(1);
+            if(s.matches("AES-(128|192|256)-GCM|CHACHA20-POLY1305"))out.add(s);
+        }
+        return out;
+    }
+    /** A stored profile that is no longer allowed stays in the list but cannot start. */
+    static Profile parse(String link,boolean fromVault)throws Exception{
         need(link.length()<128*1024,"Слишком большой профиль OpenVPN");
         String data=b64(after(link,"://"));
         Map<String,String> inline=new HashMap<>(),fields=new HashMap<>();
@@ -40,6 +55,11 @@ final class Ovpn {
         String host=remote[0],network=(remote.length==3?remote[2]:fields.getOrDefault("proto","udp")).replace("-client","");
         int port=remote.length>1?Integer.parseInt(remote[1]):1194;
         need(network.matches("(tcp|udp)[46]?")&&port>0&&port<65536,"Проверь порт OpenVPN");
+        Set<String> ciphers=ciphers(fields);String auth=fields.getOrDefault("auth","SHA1").toUpperCase(Locale.ROOT);
+        if(ciphers.isEmpty()||!auth.matches("SHA(1|224|256|384|512)")){
+            need(fromVault,"OpenVPN без шифрования или с устаревшим шифром");
+            return new Profile(link,host,"OpenVPN","","",host,port,null);
+        }
         String min=fields.getOrDefault("tls-version-min","1.2");
         need(min.equals("1.2")||min.equals("1.3"),"Нужен TLS 1.2 или новее");
         JSONObject tls=obj("remote_certificate_tls","server","version_min",min,"certificate",inline.get("ca"));
@@ -63,9 +83,8 @@ final class Ovpn {
             String[] pair=inline.get("auth-user-pass").split("\\n");
             need(pair.length==2,"Нужны логин и пароль OpenVPN");ep.put("username",pair[0]).put("password",pair[1]);
         }else need(!fields.containsKey("auth-user-pass"),"Для OpenVPN нужны встроенные данные auth-user-pass");
-        if(fields.containsKey("auth"))ep.put("auth",fields.get("auth"));
-        if(fields.containsKey("data-ciphers"))ep.put("data_ciphers",arr((Object[])fields.get("data-ciphers").split(":")));
-        else if(fields.containsKey("cipher"))ep.put("cipher",fields.get("cipher"));
+        if(fields.containsKey("auth"))ep.put("auth",auth);
+        ep.put("data_ciphers",arr(ciphers.toArray()));
         return new Profile(link,host,"OpenVPN",network.toUpperCase(Locale.ROOT),"tls",host,port,ep);
     }
 }

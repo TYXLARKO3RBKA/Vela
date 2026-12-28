@@ -25,7 +25,7 @@ import java.util.function.Consumer;
 
 /** The program around the interface: the window, its life, the keyboard, the tray and the start of sessions. */
 public final class Desk {
-    static final String VERSION="5.0.0";static final int CODE=46;
+    static final String VERSION="5.0.1";static final int CODE=47;
     static App app;static Main main;
     private static io.github.humbleui.jwm.Window window;
     private static final Map<Class<?>,Service> SERVICES=new HashMap<>();
@@ -417,8 +417,8 @@ public final class Desk {
             default:
                 if(a[0].startsWith("--"))return "! Неизвестная команда. Список: vela --help";
                 String s=a[0];
-                // A link from the browser only opens the usual import, where the user decides.
-                if(s.length()<20000&&s.matches("(?s)[a-z0-9]{2,12}://.*")&&!s.startsWith("file:")&&!s.startsWith("http:")){show();main.whenUnlocked(()->{if(app.importable())main.accept(s);});return "";}
+                // A link from the browser only opens a question. The user sees the server and decides.
+                if(s.length()<20000&&s.matches("(?s)[a-z0-9]{2,12}://.*")&&!s.startsWith("file:")&&!s.startsWith("http:")){show();main.whenUnlocked(()->main.offer(s));return "";}
                 return "! Это не ссылка на сервер или подписку";
         }
     }

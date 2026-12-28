@@ -460,7 +460,7 @@ final class Lang {
             case "Включи блокировку без VPN":return "Block connections without VPN";
             case "Если Android остановит Vela, трафик пойдёт напрямую и сайты увидят твой IP. Системная блокировка это предотвращает.":return "If Android stops Vela, traffic goes direct and sites see your IP. The system block prevents this.";
             case "При смене Wi-Fi и мобильной сети Vela заново подключится к тому же серверу без внешней проверки связи.":return "When switching between Wi-Fi and mobile data, Vela reconnects to the same server without external connectivity checks.";
-            case "Vela 5.0.0 · Данные и лицензии":return "Vela 5.0.0 · Data and licenses";
+            case "Vela 5.0.1 · Данные и лицензии":return "Vela 5.0.1 · Data and licenses";
             case "Android не разрешил запуск VPN":return "Android denied permission to start the VPN";
             case "Установка отменена":return "Installation canceled";
             case "Установка прервана. Проверь, что APK доступен и не изменился.":return "Installation stopped. Make sure the APK is still available and has not changed.";
@@ -836,6 +836,9 @@ final class Lang {
             case "Открыть файл":return "Open file";
             case "Вставь ключ или HTTPS-ссылку на подписку. Для VLESS без защиты потребуется подтверждение.":return "Paste a key or HTTPS subscription URL. Unprotected VLESS requires confirmation.";
             case "Добавить подписку?":return "Add subscription?";
+            case "Добавить сервер?":return "Add server?";
+            case "Ссылку открыла другая программа или сайт. Сервер видит, куда ты подключаешься. Добавляй только те, которым доверяешь.":return "Another program or a website opened this link. A server sees where you connect. Add only the ones you trust.";
+            case "OpenVPN без шифрования или с устаревшим шифром":return "OpenVPN without encryption or with an outdated cipher";
             case "Загрузить":return "Download";
             case "В избранное":return "Add to favorites";
             case "Убрать из избранного":return "Remove from favorites";

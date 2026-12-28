@@ -336,7 +336,7 @@ final class Profile {
     }
     private static Profile parse(String input,boolean fromVault,boolean preferHttp,boolean consent) throws Exception {
         String link=input.trim();
-        if(link.startsWith("ovpn://"))return Ovpn.parse(link);
+        if(link.startsWith("ovpn://"))return Ovpn.parse(link,fromVault);
         need(link.contains("://"),"Нужна ссылка на сервер или подписку");
         String scheme=before(link,"://").toLowerCase(Locale.ROOT);
         if(scheme.matches(Side.SCHEMES))return Side.parse(link,scheme);
@@ -855,7 +855,7 @@ final class Profile {
             conn.setUseCaches(false);
             conn.setRequestProperty("Cache-Control","no-store, no-cache");
             conn.setRequestProperty("Pragma","no-cache");
-            conn.setRequestProperty("User-Agent","Dalvik".equals(System.getProperty("java.vm.name"))?"Vela/5.0.0 (Android; V2Ray)":"Vela/5.0.0 (Desktop; V2Ray)");
+            conn.setRequestProperty("User-Agent","Dalvik".equals(System.getProperty("java.vm.name"))?"Vela/5.0.1 (Android; V2Ray)":"Vela/5.0.1 (Desktop; V2Ray)");
             if(androidId!=null)conn.setRequestProperty("X-HWID",deviceCode(url,androidId));
             ensureActive(cancelled);
             int status=conn.getResponseCode();

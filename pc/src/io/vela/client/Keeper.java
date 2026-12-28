@@ -68,7 +68,10 @@ final class Keeper implements AutoCloseable {
         JSONArray only=names(r.optJSONArray("only")),except=names(r.optJSONArray("except"));
         if(noBypass&&only.length()+except.length()>0)throw new IOException("guard");
         if(except.length()>0)rules.put(obj("process_name",except,"action","route","outbound","direct"));
-        if(only.length()>0)rules.put(obj("process_name",only,"invert",true,"action","route","outbound","direct"));
+        // Names are often asked by a system service, not by the program itself, so DNS never goes direct here.
+        // A connection without a known owner stays in the VPN too.
+        if(only.length()>0)rules.put(obj("type","logical","mode","and","rules",arr(obj("process_path_regex","."),
+            obj("process_name",only,"invert",true),obj("port",arr(53,853),"invert",true)),"action","route","outbound","direct"));
         JSONObject apps=r.optJSONObject("apps");
         if(apps!=null)for(int slot=1;slot<SLOTS;slot++){
             JSONArray list=new JSONArray();

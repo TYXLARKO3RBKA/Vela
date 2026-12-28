@@ -115,6 +115,27 @@ public final class Checks {
             }
             boolean ok=false;try{front(setup().put("guard",true).put("except",new JSONArray(List.of("firefox"))));}catch(IOException e){ok=true;}yes(ok,"guard was weakened");
         });
+        check("only chosen programs: DNS and unknown owners never go direct",()->{
+            JSONArray r=front(setup().put("only",new JSONArray(List.of("firefox")))).getJSONObject("route").getJSONArray("rules");int seen=0;
+            for(int i=0;i<r.length();i++){
+                JSONObject rule=r.getJSONObject(i);if(!"direct".equals(rule.optString("outbound"))||"door".equals(rule.optString("inbound")))continue;
+                seen++;same("and",rule.getString("mode"));JSONArray all=rule.getJSONArray("rules");same(3,all.length());
+                same(".",all.getJSONObject(0).getString("process_path_regex"));yes(!all.getJSONObject(0).has("invert"),"an unknown owner goes direct");
+                same("[53,853]",all.getJSONObject(2).getJSONArray("port").toString());yes(all.getJSONObject(2).getBoolean("invert"),"DNS goes direct");
+            }
+            same(1,seen);
+        });
+        check("a link from outside is saved only after a yes",()->{
+            String link="vless://3b1f7c5a-0000-4000-8000-000000000009@outside.example.org:443?security=tls&sni=outside.example.org#Free";
+            int before=app().data.entries.size();
+            for(boolean yes:new boolean[]{false,true}){
+                same("",Desk.command(new String[]{link}));turn(300);
+                List<String> texts=new ArrayList<>();android.view.View top=android.view.Window.top().getDecorView();words(top,texts);
+                yes(texts.stream().anyMatch(s->s.contains("outside.example.org:443")),"address not shown "+texts);same(before,app().data.entries.size());
+                yes(press(top,yes?"Добавить":"Отмена"),"no button");turn(600);
+                until("saved",()->!app().busy);same(before+(yes?1:0),app().data.entries.size());
+            }
+        });
         check("no way around the VPN in the strict mode",()->{
             JSONObject c=front(setup().put("guard",true).put("rules","direct example.com"));JSONArray r=c.getJSONObject("route").getJSONArray("rules");
             int direct=0;for(int i=0;i<r.length();i++)if("direct".equals(r.getJSONObject(i).optString("outbound")))direct++;
@@ -157,6 +178,13 @@ public final class Checks {
             yes(left.isEmpty(),String.join("\n     ",new LinkedHashSet<>(left)));
         });
         System.out.println("desktop checks: "+passed+" passed, "+bad.size()+" failed "+bad);System.exit(bad.isEmpty()?0:1);
+    }
+    static boolean press(android.view.View v,String text){
+        if(v instanceof android.widget.TextView&&((android.widget.TextView)v).getText().toString().equals(text)){
+            for(android.view.View x=v;x!=null;x=x.getParent() instanceof android.view.View?(android.view.View)x.getParent():null)if(x.isClickable())return x.performClick();
+        }
+        if(v instanceof android.view.ViewGroup)for(int i=0;i<((android.view.ViewGroup)v).getChildCount();i++)if(press(((android.view.ViewGroup)v).getChildAt(i),text))return true;
+        return false;
     }
     static void words(android.view.View v,List<String> out){
         if(v.getVisibility()!=android.view.View.VISIBLE)return;
