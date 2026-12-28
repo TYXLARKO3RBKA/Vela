@@ -17,12 +17,17 @@ final class Art {
     static int foreground(int bg){return Color.luminance(bg)>.179f?BLACK:WHITE;}
     final Context ctx;
     Art(Context c,App app){this(c,app,app.prefs.getInt("palette",4));}
-    Art(Context c,App app,int type){
+    Art(Context c,App app,int type){this(c,app,type,app.prefs.getInt("mode",0),type==5?inks(app.prefs):null);}
+    private static int[] inks(android.content.SharedPreferences p){
+        int[] c={0xff101724,0xff1d283c,0xffa4caff,0xffedf5ff,0xff87eccf,0xffffa7a5};
+        for(int i=0;i<6;i++)c[i]=p.getInt("ink"+i,c[i]);return c;
+    }
+    /** Colours of a style that is not in the settings yet. {@code inks} belong to palette 5. */
+    Art(Context c,App app,int type,int mode,int[] inks){
         ctx=c;speed=Math.max(.1f,Math.min(5f,app.prefs.getInt("motion",10)/10f));
-        int mode=app.prefs.getInt("mode",0);
         boolean night=mode==2 || mode==0 && (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
         // Custom colours do not depend on the light or dark mode. System bar icons and snow follow the real background.
-        dark=type==5?Tint.light(app.prefs.getInt("ink0",0xff101724))<.179:night;
+        dark=type==5?Tint.light(inks[0])<.179:night;
 
         peony=type==4;
         int color=type==1?0xff006d65:type==2?0xff6650a4:0xff185daa;
@@ -36,10 +41,7 @@ final class Art {
             case 11:color=0xff4249ad;break;
         }
         if(type==5){
-            android.content.SharedPreferences p=app.prefs;
-            bg=p.getInt("ink0",0xff101724);card=p.getInt("ink1",0xff1d283c);
-            primary=p.getInt("ink2",0xffa4caff);ink=p.getInt("ink3",0xffedf5ff);
-            good=p.getInt("ink4",0xff87eccf);bad=p.getInt("ink5",0xffffa7a5);
+            bg=inks[0];card=inks[1];primary=inks[2];ink=inks[3];good=inks[4];bad=inks[5];
             seed=primary;onPrimary=foreground(primary);muted=mix(ink,card,.18f);
             soft=mix(card,primary,.20f);tint=mix(card,primary,.11f);edge=mix(card,ink,.18f);
             return;
@@ -74,11 +76,28 @@ final class Art {
         return rgb(Math.round(red(a)*(1-f)+red(b)*f),Math.round(green(a)*(1-f)+green(b)*f),Math.round(blue(a)*(1-f)+blue(b)*f));
     }
     int dp(float d){return Math.round(d*ctx.getResources().getDisplayMetrics().density);}
-    GradientDrawable round(int color,float radius){
+    /** Set when the interface is made of glass. Cards, soft buttons and accents then get another surface. */
+    Glass glass;
+    GradientDrawable plain(int color,float radius){
         GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(radius));return g;
     }
-    Drawable ripple(int color,int radius){
-        return new RippleDrawable(android.content.res.ColorStateList.valueOf((primary&0x00ffffff)|0x2a000000),round(color,radius),round(WHITE,radius));
+    Drawable round(int color,float radius){return round(color,radius,radius);}
+    /** Upper and lower corners differ in a group of rows. */
+    Drawable round(int color,float top,float bottom){
+        if(glass!=null&&Color.alpha(color)==255){
+            if(color==card)return glass.pane(Glass.CARD,color,top,bottom);
+            if(color==soft)return glass.pane(Glass.SOFT,color,top,bottom);
+            if(color==tint)return glass.pane(Glass.TINT,color,top,bottom);
+            if(color==primary)return glass.pane(Glass.SOLID,color,top,bottom);
+        }
+        GradientDrawable g=plain(color,top);
+        if(top!=bottom){float t=dp(top),b=dp(bottom);g.setCornerRadii(new float[]{t,t,t,t,b,b,b,b});}
+        return g;
+    }
+    Drawable ripple(int color,int radius){return ripple(color,radius,radius);}
+    Drawable ripple(int color,float top,float bottom){
+        GradientDrawable mask=plain(WHITE,top);float t=dp(top),b=dp(bottom);if(top!=bottom)mask.setCornerRadii(new float[]{t,t,t,t,b,b,b,b});
+        return new RippleDrawable(android.content.res.ColorStateList.valueOf((primary&0x00ffffff)|0x2a000000),round(color,top,bottom),mask);
     }
     View icon(String kind,int color,int size){return new Mark(ctx,kind,color,dp(size));}
     static final class Mark extends View {
@@ -148,6 +167,11 @@ final class Art {
                     path.close();c.drawPath(path,paint);line(c,8,11.8f,10.8f,14.4f,16.3f,9);break;
                 case "bolt":line(c,14,2,4,14,11,14,10,22,20,10,13,10,14,2);break;
                 case "person":c.drawCircle(12,7.5f,4,paint);path.reset();path.moveTo(4,21);path.cubicTo(4,12,20,12,20,21);c.drawPath(path,paint);break;
+                case "drop":path.reset();path.moveTo(12,2.4f);path.cubicTo(16.5f,8,19,11,19,14.8f);path.cubicTo(19,19,16,21.8f,12,21.8f);path.cubicTo(8,21.8f,5,19,5,14.8f);path.cubicTo(5,11,7.5f,8,12,2.4f);path.close();c.drawPath(path,paint);
+                    c.drawArc(8.2f,11,15.8f,18.6f,25,65,false,paint);break;
+                case "dock":box(c,2,8,20,9,4.5f);paint.setStyle(Paint.Style.FILL);box(c,4.6f,10.6f,7.6f,3.8f,1.9f);c.drawCircle(15.6f,12.5f,1.2f,paint);c.drawCircle(19,12.5f,1.2f,paint);break;
+                case "haze":c.drawCircle(12,12,3.1f,paint);paint.setStyle(Paint.Style.FILL);for(int i=0;i<10;i++){double z=i*Math.PI/5;c.drawCircle(12+7*(float)Math.cos(z),12+7*(float)Math.sin(z),1.35f,paint);c.drawCircle(12+10.2f*(float)Math.cos(z+.31),12+10.2f*(float)Math.sin(z+.31),.75f,paint);}break;
+                case "tiles":box(c,2.6f,3,11,8,2);box(c,16.4f,3,5,8,2);box(c,2.6f,14,5,7.4f,2);box(c,10.4f,14,11,7.4f,2);break;
                 case "info":c.drawCircle(12,12,9,paint);line(c,12,11,12,16.5f);c.drawPoint(12,7.5f,paint);break;
                 case "link":c.rotate(-45,12,12);c.drawArc(1,7,12,17,68,224,false,paint);c.drawArc(12,7,23,17,248,224,false,paint);line(c,8,12,16,12);break;
             }

@@ -17,6 +17,13 @@ abstract class Scenes {
         }
         s.dp=density;return s;
     }
+    /** Fire is warm and the sea is blue in every palette. Minus one leaves the hue to the palette. */
+    static float hue(int kind,int which,float palette){
+        if(kind==5)return which==1?12:which==3?44:-1;
+        if(kind!=9)return -1;
+        boolean near=palette>165&&palette<290;
+        return which==0?(near?-1:226):which==1?338:which==2?(near&&Math.abs(palette-196)<28?226:196):48;
+    }
     float dp;
     int w,h,bg;
     final int[] hue=new int[HUES];

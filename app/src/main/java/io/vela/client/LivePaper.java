@@ -40,7 +40,20 @@ final class LivePaper extends FrameLayout implements TextureView.SurfaceTextureL
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);setVisibility(GONE);
     }
     static int shade(android.content.SharedPreferences p){return Math.max(0,Math.min(90,p.getInt(SHADE,45)));}
-    void shade(int percent){shade=percent;invalidate();}
+    void shade(int percent){shade=percent;invalidate();if(glass!=null)glass.later(0);}
+    /** Glass cards show a blurred copy of the picture. It is made a few times a second. */
+    Glass glass;
+    private static final int COPY=420;
+    private final Runnable again=new Runnable(){public void run(){if(glass!=null&&loop!=null&&state==RUN){glass.later(0);postDelayed(this,COPY);}}};
+    boolean copy(Canvas c,int w,int h){
+        if(state==NONE||getChildCount()==0)return false;
+        if(screen!=null){
+            Bitmap small=prepared&&screen.isAvailable()?screen.getBitmap(72,Math.max(1,72*h/w)):null;
+            if(small==null)return false;
+            c.drawBitmap(small,null,new RectF(0,0,w,h),new Paint(Paint.FILTER_BITMAP_FLAG));
+        }else getChildAt(0).draw(c);
+        c.drawColor(back|Math.round(shade*2.55f)<<24);return true;
+    }
     void update(int next){
         if(next==state)return;
         int old=state;state=next;
@@ -51,7 +64,7 @@ final class LivePaper extends FrameLayout implements TextureView.SurfaceTextureL
     }
     private void play(){
         boolean run=state==RUN;
-        if(loop!=null){if(run)loop.start();else loop.stop();}
+        if(loop!=null){if(run)loop.start();else loop.stop();removeCallbacks(again);if(glass!=null)postDelayed(again,60);}
         if(player!=null&&prepared)try{if(run)player.start();else if(player.isPlaying())player.pause();}catch(IllegalStateException e){fail(player);}
     }
     private void load(){
@@ -99,9 +112,9 @@ final class LivePaper extends FrameLayout implements TextureView.SurfaceTextureL
     private void fail(MediaPlayer p){if(p==player)broken();}
     private void stop(){MediaPlayer old=player;player=null;prepared=false;if(old!=null)old.release();}
     private void release(){
-        ticket++;stop();if(loop!=null)loop.stop();loop=null;screen=null;removeAllViews();
+        removeCallbacks(again);ticket++;stop();if(loop!=null)loop.stop();loop=null;screen=null;removeAllViews();
     }
-    public void onSurfaceTextureUpdated(SurfaceTexture t){}
+    public void onSurfaceTextureUpdated(SurfaceTexture t){if(glass!=null)glass.later(COPY);}
     public void onSurfaceTextureSizeChanged(SurfaceTexture t,int w,int h){crop();}
     public boolean onSurfaceTextureDestroyed(SurfaceTexture t){stop();return true;}
     @Override protected void dispatchDraw(Canvas c){

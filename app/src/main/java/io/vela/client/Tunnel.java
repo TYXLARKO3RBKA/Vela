@@ -5,6 +5,8 @@ import android.content.*;
 import android.content.pm.*;
 import android.net.VpnService;
 import android.net.ConnectivityManager;
+import android.net.LinkAddress;
+import android.net.LinkProperties;
 import android.net.Network;
 import android.net.TrafficStats;
 import android.net.Uri;
@@ -179,9 +181,21 @@ public class Tunnel extends VpnService {
     private final Runnable migrate=()->{
         if(needsMigration()&&monitoring())connect();
     };
+    // The same network may come back with other addresses. Sockets of the reader are dead then as well.
+    private final Set<java.net.InetAddress> readerAddresses=new HashSet<>();
+    private boolean moved;
+    static boolean moved(Set<java.net.InetAddress> before,Collection<java.net.InetAddress> now){
+        return !before.isEmpty()&&!now.isEmpty()&&Collections.disjoint(before,now);
+    }
+    /** Addresses that belong to this link only. The local ones of IPv6 say nothing about the way out. */
+    private static List<java.net.InetAddress> addresses(LinkProperties link){
+        List<java.net.InetAddress> out=new ArrayList<>();
+        if(link!=null)for(LinkAddress a:link.getLinkAddresses())if(!a.getAddress().isLinkLocalAddress()&&!a.getAddress().isLoopbackAddress())out.add(a.getAddress());
+        return out;
+    }
     private boolean needsMigration(){
         return !closing&&!offline&&readerNetwork!=null&&currentNetwork!=null
-            &&!readerNetwork.equals(currentNetwork)&&app.privateMode()
+            &&(moved||!readerNetwork.equals(currentNetwork))&&app.privateMode()
             &&app.prefs.getBoolean("reconnect",true);
     }
     private void scheduleMigration(){
@@ -201,6 +215,14 @@ public class Tunnel extends VpnService {
         @Override public void onLost(Network n){
             if(closing||!n.equals(currentNetwork))return;
             currentNetwork=null;networkChanged(false);
+        }
+        @Override public void onLinkPropertiesChanged(Network n,LinkProperties link){
+            // Another network has its own way through onAvailable.
+            if(closing||!n.equals(currentNetwork)||!n.equals(readerNetwork))return;
+            List<java.net.InetAddress> now=addresses(link);
+            if(now.isEmpty())return;
+            if(moved(readerAddresses,now)){moved=true;networkChanged(true);}
+            readerAddresses.clear();readerAddresses.addAll(now);
         }
     };
 
@@ -425,7 +447,12 @@ public class Tunnel extends VpnService {
     private void connect(){
         if(app.share!=null)app.stopShare();
         sampleAt=0;speedLine="";
-        readerNetwork=currentNetwork;
+        if(currentNetwork!=null&&!currentNetwork.equals(readerNetwork))readerAddresses.clear();
+        readerNetwork=currentNetwork;moved=false;
+        try{
+            List<java.net.InetAddress> now=manager==null||currentNetwork==null?Collections.emptyList():addresses(manager.getLinkProperties(currentNetwork));
+            if(!now.isEmpty()){readerAddresses.clear();readerAddresses.addAll(now);}
+        }catch(RuntimeException ignored){}
         changedNetwork=false;misses=0;
         final long id=++generation;
         cancelChecks();app.checkedAt=-1;
@@ -437,11 +464,13 @@ public class Tunnel extends VpnService {
         String dns=tuning.resolver;
         worker.execute(()->attach(id,selected,rules,access,dns));
     }
+    private static final String ADDRESS4="172.29.203.1",ADDRESS6="fd67:7665:6c61::1";
     ParcelFileDescriptor openRoute() throws Exception {
         Builder b=new Builder().setSession("Vela").setConfigureIntent(home()).setMtu(tuning.mtu);
         // Android blocks an unconfigured family. Never allowFamily() for the omitted side.
-        if(tuning.ip!=2)b.addAddress("172.29.203.1",30).addRoute("0.0.0.0",0);
-        if(tuning.ip!=1)b.addAddress("fd67:7665:6c61::1",126).addRoute("::",0);
+        link="";
+        if(tuning.ip!=2)b.addAddress(ADDRESS4,30).addRoute("0.0.0.0",0);
+        if(tuning.ip!=1)b.addAddress(ADDRESS6,126).addRoute("::",0);
         b.addDnsServer(tuning.dns);
         if(Build.VERSION.SDK_INT>=29)b.setMetered(false);
         boolean only=Tuning.only(app.prefs);
@@ -484,7 +513,7 @@ public class Tunnel extends VpnService {
             baseTx=TrafficStats.getUidTxBytes(getApplicationInfo().uid);
             baseRx=TrafficStats.getUidRxBytes(getApplicationInfo().uid);
             previousDown=app.rx;previousUp=app.tx;
-            coreTx=coreRx=0;sinceCounters=10;
+            coreTx=coreRx=0;sinceCounters=10;stall.clear();lastDown=app.rx;lastUid=-1;
             // AndroidTun in the pinned Xray revision duplicates this fd, and closes
             // only its own duplicate on stop. Vela retains the original until teardown.
             String base=next instanceof RemoteEngine?((RemoteEngine)next).prepare(selected.p):selected.p.config;
@@ -787,7 +816,10 @@ public class Tunnel extends VpnService {
             if(engine==null||!engine.active()||router!=null&&!router.active()){hold(id);return;}
             // Continue checking the core while offline, but skip traffic IPC,
             // notification work and counter allocations until a link returns.
-            if(offline||++sinceCounters<counterPeriod(interactive&&app.showingTraffic,notify)){
+            boolean watch=interactive&&!offline&&watching();
+            if(!watch)stall.clear();
+            int every=counterPeriod(interactive&&app.showingTraffic,notify);
+            if(offline||++sinceCounters<(watch?Math.min(every,WATCH):every)){
                 if(!engine.healthy()||router!=null&&!router.healthy())hold(id);
                 return;
             }
@@ -797,6 +829,40 @@ public class Tunnel extends VpnService {
         }catch(RuntimeException|LinkageError ex){hold(id);return;}
         account(snapshot);
         if(notify&&current(id))app.ui.post(()->rates(id,app.rx,app.tx));
+        if(interactive&&watching()&&stuck(snapshot)&&current(id))app.ui.post(()->recover(id));
+    }
+    // A reader can stay alive while nothing passes through it: a server that dropped the session, a
+    // router that forgot it, a fault in the core. Nobody would notice that without remote checks.
+    private static final int WATCH=4;
+    private final Stall stall=new Stall();
+    private long lastDown,lastUid=-1;
+    private String link="";
+    private boolean watching(){return app.state==App.ON&&app.share==null&&app.prefs.getBoolean("reconnect",true);}
+    private boolean stuck(String snapshot){
+        long uid=-1,packets=packets();
+        try{uid=TrafficStats.getUidRxBytes(getApplicationInfo().uid);}catch(RuntimeException|LinkageError ignored){}
+        // Some protocols are not counted by the core. What the process itself received counts as well.
+        boolean alive=Stall.received(snapshot)||app.rx>lastDown||lastUid>=0&&uid-lastUid>1500;
+        lastDown=app.rx;lastUid=uid;
+        return packets>0?stall.tick(SystemClock.elapsedRealtime(),packets,8,alive):stall.tick(SystemClock.elapsedRealtime(),app.tx,300,alive);
+    }
+    /** What Android has put into the tunnel so far. Zero where Android does not tell it. */
+    private long packets(){
+        if(Build.VERSION.SDK_INT<31||fd==null)return 0;
+        try{
+            if(link.isEmpty()){
+                java.net.NetworkInterface own=java.net.NetworkInterface.getByInetAddress(java.net.InetAddress.getByName(tuning.ip==2?ADDRESS6:ADDRESS4));
+                if(own==null)return 0;
+                link=own.getName();
+            }
+            return Math.max(0,TrafficStats.getTxPackets(link));
+        }catch(java.io.IOException|RuntimeException|LinkageError unknown){return 0;}
+    }
+    /** The TUN stays open, so nothing leaves past the VPN while the reader is replaced. */
+    private void recover(long id){
+        if(!current(id)||offline||!watching()||entry==null||app.measuring.get()||checking()||probe!=null)return;
+        app.journal.add(Options.Event.STALL);summary.held();
+        connect();
     }
     private String readCounters(){
         String main=engine.stats();

@@ -18,10 +18,13 @@ final class Charts {
         Speed(Ui ui){
             super(ui);this.ui=ui;applySettings();
         }
+        private boolean keep;
+        /** A tile keeps its place before the first traffic, or the layout would have a hole. */
+        void keep(boolean on){keep=on;applySettings();}
         void applySettings(){
-            style(Backdrop.graph(ui.app),ui.app.prefs.getInt(Rate.CONTENT,0),
+            style(keep&&!ui.app.prefs.contains(Rate.BACKGROUND)?0:Backdrop.graph(ui.app),ui.app.prefs.getInt(Rate.CONTENT,0),
                 ui.app.prefs.getBoolean(Rate.BITS,true));
-            setVisibility(ui.app.started!=0&&contentAlpha>0?VISIBLE:GONE);
+            setVisibility((keep||ui.app.started!=0)&&contentAlpha>0?VISIBLE:GONE);
         }
         void style(int background,int content,boolean showBits){
             contentAlpha=Rate.alpha(content);bits=showBits;
@@ -33,7 +36,7 @@ final class Charts {
             App app=ui.app;
             if(app.started==0){
                 if(at!=0)for(long[] s:series)Arrays.fill(s,0);
-                setVisibility(GONE);at=0;return;
+                setVisibility(keep&&contentAlpha>0?VISIBLE:GONE);at=0;return;
             }
             setVisibility(contentAlpha==0?GONE:VISIBLE);
             long now=SystemClock.elapsedRealtime();

@@ -228,6 +228,8 @@ abstract class Design extends HomeEditor {
     static final int PAPER=143;
     private File paperFile(){return new File(getNoBackupFilesDir(),"backdrop.jpg");}
     abstract Backdrop backdrop();
+    /** Height for the blocks of the home screen between the header and the menu, in dp. */
+    abstract int room();
     abstract void paperChanged();
     private boolean photoRequested;
     private int photoTicket;
@@ -437,6 +439,80 @@ abstract class Design extends HomeEditor {
         s.submit("Поставить",()->{app.prefs.edit().putInt(LivePaper.SHADE,cover[0]).apply();savePaper(mode[0],speed[0],shade[0]);});
         s.show();
     }
+    private LinearLayout flip(LinearLayout into,String icon,String title,String about,boolean[] state,Runnable changed){
+        LinearLayout line=row();pad(line,14,10,10,10);line.setBackground(a.ripple(a.tint,22));
+        LinearLayout words=col();fill(words,text(title,16,a.ink,true));space(words,2);TextView tip=text(about,13,a.muted,false);tip.setLineSpacing(d(1),1);fill(words,tip);add(line,words,0,W,1);space(line,10);
+        Flip key=new Flip(a,icon,state[0]);add(line,key,48,48);
+        action(line,title,()->{state[0]=!state[0];key.show(state[0]);line.setSelected(state[0]);changed.run();});line.setSelected(state[0]);
+        fill(into,line);space(into,5);return line;
+    }
+    /** Opens or closes a part of a sheet with a soft spring. */
+    void unfold(View v,boolean open){
+        if(open==(v.getVisibility()==View.VISIBLE))return;
+        if(!android.animation.ValueAnimator.areAnimatorsEnabled()||!(v.getParent() instanceof View)||((View)v.getParent()).getWidth()==0){v.setVisibility(open?View.VISIBLE:View.GONE);return;}
+        ViewGroup.LayoutParams p=v.getLayoutParams();v.setVisibility(View.VISIBLE);
+        v.measure(View.MeasureSpec.makeMeasureSpec(((View)v.getParent()).getWidth(),View.MeasureSpec.AT_MOST),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+        int full=v.getMeasuredHeight();android.animation.ValueAnimator move=android.animation.ValueAnimator.ofFloat(0,1);move.setDuration(a.ms(open?430:240));
+        move.addUpdateListener(x->{
+            float t=(float)x.getAnimatedValue(),part=open?Dock.spring(t):1-t;
+            if(t>=1){p.height=W;v.setAlpha(1);v.setVisibility(open?View.VISIBLE:View.GONE);}
+            else{p.height=Math.max(1,Math.round(full*part));v.setAlpha(Math.max(0,Math.min(1,part)));}
+            v.setLayoutParams(p);
+        });
+        move.start();
+    }
+    /** Glass cards, the floating menu and the blurred wallpaper, with a small stage that shows the result at once. */
+    void glassPanel(){
+        Sheet s=new Sheet("Жидкое стекло");SharedPreferences p=app.prefs;
+        boolean[] ice={p.getInt(Glass.ON,0)==1},dock={p.getInt(Glass.DOCK,0)==1},haze={p.getInt(Glass.HAZE,1)==1};int[] look={Glass.clear(p),Glass.blur(p)};
+        int wall=Backdrop.mode(p);boolean moves=android.animation.ValueAnimator.areAnimatorsEnabled();
+        Art art=new Art(this,app);Backdrop live=new Backdrop(art,p);LivePaper movie=new LivePaper(this,art.bg,()->{});movie.shade(LivePaper.shade(p));
+        Glass glass=new Glass(art,live,movie,p);
+        FrameLayout demo=stage(live);demo.addView(movie,F,F);demo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        LinearLayout page=col();pad(page,14,14,14,12);LinearLayout top=row(),low=row();
+        LinearLayout key=col();pad(key,14,12,12,12);View sign=a.icon("power",art.onPrimary,22);add(key,sign,40,40);spring(key);fill(key,label("Подключено",17,art.ink,true));space(key,2);fill(key,label("Амстердам",13,art.muted,false));
+        View again=a.icon("refresh",art.primary,24),ping=a.icon("ping",art.primary,24);LinearLayout side=col();add(side,again,F,0,1);space(side,9);add(side,ping,F,0,1);
+        add(top,key,0,F,1.75f);space(top,9);add(top,side,0,F,1);add(page,top,F,0,1);space(page,9);
+        low.setGravity(MID);pad(low,14,0,14,0);add(low,label("↓ "+App.bytes(12400000,p.getBoolean("en",false)),14,art.ink,true),0,W,1);add(low,label("32 мс",14,art.good,true),W,W);
+        LinearLayout menu=row();menu.setGravity(CENTER);TextView word=label("Меню",13,art.primary,true);word.setGravity(CENTER);pad(word,16,0,16,0);add(menu,word,W,34);
+        for(String icon:new String[]{"server","gear"}){space(menu,12);add(menu,a.icon(icon,art.muted,19),22,22);}space(menu,8);pad(menu,6,5,10,5);
+        add(page,low,F,48);space(page,9);LinearLayout center=row();center.setGravity(CENTER);add(center,menu,W,44);fill(page,center);demo.addView(page,F,F);
+        Runnable paint=()->{
+            art.glass=ice[0]?glass:null;key.setBackground(art.round(art.card,24));for(View v:new View[]{again,ping})v.setBackground(art.round(art.card,22));
+            sign.setBackground(art.round(art.primary,20));low.setBackground(art.round(art.card,20));menu.setBackground(art.round(art.card,22));word.setBackground(art.round(art.soft,17));menu.setAlpha(dock[0]?1:.25f);
+        };
+        live.show(wall,moves);movie.update(wall==Backdrop.MOVIE?moves?LivePaper.RUN:LivePaper.HOLD:LivePaper.NONE);
+        if(wall==Backdrop.PHOTO)loadPaper((photo,percent)->{if(!s.closing)live.photo(photo,percent);});
+        add(s.body,demo,F,286);space(s.body,12);
+        LinearLayout more=col();
+        flip(s.body,"drop","Стекло","Карточки просвечивают и ловят свет по краям",ice,()->{paint.run();unfold(more,ice[0]);});
+        bar(more,"Прозрачность",0,100,look[0],v->{look[0]=v;glass.look(look[0],look[1]);});
+        bar(more,"Размытие",0,100,look[1],v->{look[1]=v;glass.look(look[0],look[1]);});space(more,6);fill(s.body,more);more.setVisibility(ice[0]?View.VISIBLE:View.GONE);
+        flip(s.body,"dock","Меню-капля","Плавающее меню, капля перетекает к выбранной вкладке",dock,paint);
+        flip(s.body,"haze","Размытые обои","Там, где серверы и настройки, обои уходят в размытие",haze,()->{});
+        if(wall==Backdrop.OFF)s.item("file","Поставить обои","Без них стеклу нечего размывать",()->paperPanel());
+        s.item("tiles","Плитки","Размеры меняются пальцем",this::arrange);
+        s.note(app.lite()?"В лёгком режиме стекло выключено.":"Текст остаётся читаемым на любых обоях: где нужно, стекло становится плотнее.");
+        paint.run();s.afterClose=glass::stop;
+        s.submit("Сохранить",()->{
+            p.edit().putInt(Glass.ON,ice[0]?1:0).putInt(Glass.CLEAR,look[0]).putInt(Glass.BLUR,look[1]).putInt(Glass.DOCK,dock[0]?1:0).putInt(Glass.HAZE,haze[0]?1:0).apply();recreate();
+        });
+        s.show();
+    }
+    /** Shown once after an update. */
+    void glassOffer(){
+        Sheet s=new Sheet("Новое: жидкое стекло");LinearLayout line=row();line.setGravity(CENTER);
+        add(line,lookTile(Looks.ready(12,usualSizes())),0,W,1);space(line,10);add(line,lookTile(Looks.ready(14,usualSizes())),0,W,1);fill(s.body,line);space(s.body,12);
+        s.note("Карточки из стекла, меню-капля и плитки, которые растягиваются пальцем. Кнопка VPN теперь бывает прямоугольной.");
+        s.item("bolt","Выбрать готовый стиль","«Жидкое стекло», «Лёд» и «Гранат»",this::looksPanel);
+        s.item("close","Оставить как есть","Включить можно в «Интерфейсе»",()->{});
+        s.submit("Включить стекло",()->{
+            SharedPreferences.Editor e=app.prefs.edit().putInt(Glass.ON,1).putInt(Glass.DOCK,1);
+            if(Backdrop.mode(app.prefs)==Backdrop.OFF)e.putInt(Backdrop.MODE,Backdrop.SMOOTH);
+            e.apply();recreate();
+        });
+        s.show();
+    }
     /** Three sets of animations with a small stage, so each one is seen before it is chosen. */
     void effectsPanel(){
         Sheet s=new Sheet("Анимации");
@@ -524,7 +600,7 @@ abstract class Design extends HomeEditor {
             tile.setBackground(a.round(c[1],18));pill.setBackground(a.round(c[2],16));pill.setTextColor(Tint.pole(c[2]));
             for(int i=0;i<3;i++){
                 boolean on=active[0]==i;TextView v=chips[i];
-                android.graphics.drawable.GradientDrawable box=a.round(pick[i],18);box.setStroke(d(on?3:1),on?a.ink:a.edge);
+                android.graphics.drawable.GradientDrawable box=a.plain(pick[i],18);box.setStroke(d(on?3:1),on?a.ink:a.edge);
                 v.setSelected(on);v.setText((on?"✓ ":"")+tr(PARTS[i]));v.setTextColor(Tint.pole(pick[i]));v.setBackground(box);
             }
             if(!typing[0]){typing[0]=true;hex.setText(hex(pick[active[0]]));hex.setSelection(hex.length());typing[0]=false;}
@@ -542,7 +618,7 @@ abstract class Design extends HomeEditor {
         LinearLayout dots=row();
         for(int color:QUICK){
             LinearLayout cell=row();cell.setGravity(CENTER);View dot=new View(this);
-            android.graphics.drawable.GradientDrawable round=a.round(color,16);round.setStroke(Math.max(1,d(1)),a.edge);dot.setBackground(round);
+            android.graphics.drawable.GradientDrawable round=a.plain(color,16);round.setStroke(Math.max(1,d(1)),a.edge);dot.setBackground(round);
             add(cell,dot,31,31);action(cell,hex(color),()->{pick[active[0]]=color;jump.run();});add(dots,cell,0,44,1);
         }
         fill(s.body,dots);space(s.body,6);
@@ -643,6 +719,108 @@ abstract class Design extends HomeEditor {
             add(s.body,line,F,54);space(s.body,5);
         }
         s.show();
+    }
+    private java.util.Map<String,Integer> usualSizes(){
+        android.content.res.Configuration c=getResources().getConfiguration();
+        return Looks.sizes(c.fontScale,c.screenWidthDp,c.screenHeightDp<710,room());
+    }
+    private Art lookArt(java.util.Map<String,Object> look){
+        int type=look.get("palette") instanceof Integer?(Integer)look.get("palette"):4;int[] inks=null;
+        if(type==5){inks=new int[6];for(int i=0;i<6;i++)inks[i]=LookView.number(look,"ink"+i);}
+        return new Art(this,app,type,LookView.number(look,"mode"),inks);
+    }
+    /** A true miniature: the wallpaper and the blocks are drawn at full size and scaled down. */
+    private View lookTile(java.util.Map<String,Object> look){
+        Art art=lookArt(look);FrameLayout full=new FrameLayout(this);full.setBackgroundColor(art.bg);
+        Backdrop still=new Backdrop(art,app.prefs);int accent=look.get("tri2") instanceof Integer&&LookView.number(look,"palette")==5?(Integer)look.get("tri2"):
+            LookView.number(look,"palette")==5?art.primary:Tint.vivid(art.seed,art.dark);
+        still.colors(art.bg,art.ink,art.muted,art.primary,accent);int wall=LookView.number(look,Backdrop.MODE);
+        still.show(wall==Backdrop.PHOTO?Backdrop.OFF:wall,false);
+        full.addView(still,F,F);full.addView(new LookView(art,look),F,F);
+        FrameLayout frame=lookFrame(full);frame.setBackgroundColor(art.bg);
+        frame.addView(full,new FrameLayout.LayoutParams(d(LookView.WIDE),d(LookView.HIGH),Gravity.LEFT|Gravity.TOP));return frame;
+    }
+    /** Keeps the shape of a phone at any width. */
+    private FrameLayout lookFrame(View full){
+        FrameLayout frame=new FrameLayout(this){
+            @Override protected void onMeasure(int ws,int hs){int w=MeasureSpec.getSize(ws);super.onMeasure(ws,MeasureSpec.makeMeasureSpec(w*LookView.HIGH/LookView.WIDE,MeasureSpec.EXACTLY));}
+            @Override protected void onLayout(boolean changed,int l,int t,int r,int b){
+                super.onLayout(changed,l,t,r,b);if(full==null)return;
+                float z=(r-l)/(float)d(LookView.WIDE);full.setPivotX(0);full.setPivotY(0);full.setScaleX(z);full.setScaleY(z);
+            }
+        };
+        frame.setOutlineProvider(new ViewOutlineProvider(){public void getOutline(View v,Outline out){out.setRoundRect(0,0,v.getWidth(),v.getHeight(),d(16));}});
+        frame.setClipToOutline(true);frame.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);return frame;
+    }
+    private LinearLayout lookChip(java.util.Map<String,Object> look,String name,String about,boolean on,Runnable job){
+        LinearLayout chip=col();pad(chip,4,4,4,2);chip.setBackground(a.ripple(on?a.primary:a.tint,20));chip.setSelected(on);
+        if(look!=null)add(chip,lookTile(look),F,W);
+        else{FrameLayout empty=lookFrame(null);empty.setBackgroundColor(a.bg);empty.addView(a.icon("plus",a.primary,34),F,F);add(chip,empty,F,W);}
+        TextView word=label(name,13,on?a.onPrimary:a.ink,true);word.setGravity(CENTER);pad(word,2,0,2,0);fit(word,8,13);add(chip,word,F,30);
+        action(chip,about==null?name:tr(name)+". "+tr(about),job);return chip;
+    }
+    private void lookGrid(Sheet s,java.util.List<LinearLayout> chips){
+        for(int r=0;r*3<chips.size();r++){
+            LinearLayout line=row();
+            for(int k=0;k<3;k++){if(k>0)space(line,7);if(r*3+k<chips.size())add(line,chips.get(r*3+k),0,W,1);else add(line,new Space(this),0,1,1);}
+            fill(s.body,line);space(s.body,7);
+        }
+    }
+    @Override void looksPanel(){
+        Sheet s=new Sheet("Готовые стили");java.util.Map<String,Integer> high=usualSizes();int now=Looks.match(app.prefs,high);
+        s.note("Одно нажатие меняет цвета, обои, расположение кнопок и анимации. Серверы, правила и защита останутся прежними.");
+        java.util.Map<String,Object> before=Looks.read(app.prefs.getString(Looks.BACKUP,""));
+        if(now>=0&&before!=null)s.item("refresh","Вернуть мой вид","Каким он был до готового стиля",()->wear(before,"Прежний вид вернулся"));
+        java.util.List<LinearLayout> chips=new java.util.ArrayList<>();
+        for(int i=0;i<Looks.NAMES.length;i++){
+            java.util.Map<String,Object> look=Looks.ready(i,high);String done=tr("Стиль включён")+" · "+tr(Looks.NAMES[i]);
+            chips.add(lookChip(look,Looks.NAMES[i],Looks.ABOUT[i],i==now,()->s.dispatch(()->wear(look,done))));
+        }
+        lookGrid(s,chips);
+        s.group("Мои стили");chips.clear();int free=-1;String mine=Looks.write(Looks.take(app.prefs));
+        for(int i=0;i<Looks.SLOTS;i++){
+            int slot=i;String text=app.prefs.getString(Looks.OWN+i,"");java.util.Map<String,Object> look=Looks.read(text);
+            if(look==null){if(free<0)free=i;continue;}
+            LinearLayout chip=lookChip(look,tr("Мой")+" "+(i+1),"Удерживай, чтобы удалить",text.equals(mine),()->s.dispatch(()->wear(look,tr("Стиль включён")+" · "+tr("Мой")+" "+(slot+1))));
+            chip.setOnLongClickListener(v->{s.dispatch(()->dropLook(slot));return true;});chips.add(chip);
+        }
+        if(free>=0){int slot=free;chips.add(lookChip(null,"Сохранить этот",null,false,()->s.dispatch(()->{
+            app.prefs.edit().putString(Looks.OWN+slot,mine).apply();app.message("Стиль сохранён");looksPanel();
+        })));}
+        lookGrid(s,chips);
+        if(free!=0)s.note("Удерживай свой стиль, чтобы удалить его.");
+        s.item("link","Скопировать мой стиль","Код можно отправить другу",()->{
+            getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("Vela",Looks.code(Looks.take(app.prefs))));
+            app.message("Код стиля скопирован");
+        });
+        s.item("paste","Вставить стиль из буфера",null,()->{
+            android.content.ClipData clip=getSystemService(android.content.ClipboardManager.class).getPrimaryClip();
+            CharSequence value=clip!=null&&clip.getItemCount()>0?clip.getItemAt(0).getText():null;
+            if(value!=null&&Looks.matches(value.toString()))importLook(value.toString());else app.message("В буфере нет кода стиля Vela");
+        });
+        s.note(app.lite()?"В лёгком режиме обои и эффекты скрыты.":"В коде нет ника, серверов, фото и видео. Расположение кнопок видно в полном режиме.");
+        s.show();
+    }
+    private void dropLook(int slot){
+        Sheet s=new Sheet("Удалить стиль?");s.note("Стиль исчезнет из списка. Вид Vela сейчас не изменится.");
+        s.submit("Удалить",()->{app.prefs.edit().remove(Looks.OWN+slot).apply();looksPanel();});s.show();
+    }
+    @Override void importLook(String code){
+        java.util.Map<String,Object> look=Looks.decode(code);
+        if(look==null){app.message("Код стиля повреждён или создан в другой версии Vela");return;}
+        Sheet s=new Sheet("Применить стиль?");LinearLayout line=row();line.setGravity(CENTER);add(line,lookTile(look),150,W);fill(s.body,line);space(s.body,14);
+        s.note("Изменятся только оформление и анимации. Серверы, правила и защита останутся прежними.");
+        s.submit("Применить",()->wear(look,"Стиль включён"));s.show();
+    }
+    /** The user's own look is kept, so a ready style can always be taken off. */
+    private void wear(java.util.Map<String,Object> next,String done){
+        java.util.Map<String,Object> look=new java.util.HashMap<>(next);int wall=LookView.number(look,Backdrop.MODE);
+        if(wall==Backdrop.MOVIE&&!LivePaper.ready(this)||wall==Backdrop.PHOTO&&!paperFile().isFile())look.put(Backdrop.MODE,Backdrop.OFF);
+        SharedPreferences.Editor e=app.prefs.edit();
+        if(Looks.match(app.prefs,usualSizes())<0)e.putString(Looks.BACKUP,Looks.write(Looks.take(app.prefs)));
+        Looks.put(e,look);
+        if(!e.commit()){app.message("Не удалось сохранить настройку");return;}
+        dropPhoto();Quick.update(app);page(0);app.pendingMessage=tr(done);recreate();
     }
     private static final String BACKUP="themeBefore";
     void themeShare(){
@@ -798,6 +976,8 @@ abstract class Design extends HomeEditor {
     void stylePanel(){
         Sheet s=new Sheet("Интерфейс");
         s.group("Оформление");
+        s.item("bolt","Готовые стили","Цвета, обои, кнопки и анимации разом",this::looksPanel);
+        s.item("drop","Жидкое стекло",Glass.on(app)?"Включено":"Прозрачные карточки и меню-капля",this::glassPanel);
         s.item("moon","Тема",App.THEMES[app.prefs.getInt("mode",0)],()->choices("Тема","mode",App.THEMES,"moon"));
         int type=app.prefs.getInt("palette",4);
         if(type<0||type>=App.PALETTES.length)type=4;

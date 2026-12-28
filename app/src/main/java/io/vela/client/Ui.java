@@ -134,6 +134,17 @@ abstract class Ui extends Activity {
         e.setBackground(a.round(a.tint,18));pad(e,16,15,16,15);
         return e;
     }
+    private static final Object ROW=new Object();
+    /** Rows that follow one another become one group: large corners outside, small ones and thin gaps inside. */
+    void gather(LinearLayout list,int color){
+        if(a.glass==null)return;
+        for(int i=0;i<list.getChildCount();i++){
+            View v=list.getChildAt(i);if(v.getTag()!=ROW)continue;
+            boolean first=i==0||list.getChildAt(i-1).getTag()!=ROW,last=i==list.getChildCount()-1||list.getChildAt(i+1).getTag()!=ROW;
+            v.setBackground(a.ripple(color,first?25:7,last?25:7));pad(v,13,10,12,10);
+            LinearLayout.LayoutParams p=(LinearLayout.LayoutParams)v.getLayoutParams();p.topMargin=first?d(4):d(2.5f);if(last)p.bottomMargin=d(6);
+        }
+    }
     class Sheet {
         final Dialog dialog;
         boolean closing;
@@ -165,6 +176,15 @@ abstract class Ui extends Activity {
             w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
             dialog.setCanceledOnTouchOutside(true);
             LinearLayout panel=col();panel.setBackground(a.round(a.card,30));pad(panel,17,10,17,12);
+            if(a.glass!=null){
+                // Where Android can blur the screen behind a window, the sheet is clear glass too.
+                boolean clear=Build.VERSION.SDK_INT>=31&&getWindowManager().isCrossWindowBlurEnabled();
+                if(clear){
+                    WindowManager.LayoutParams p=w.getAttributes();p.setBlurBehindRadius(d(24));w.setAttributes(p);
+                    w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);w.setDimAmount(.2f);
+                }
+                panel.setBackground(a.glass.pane(Glass.SHEET,a.card&0xffffff|(clear?a.dark?0xcc:0xdc:0xfa)<<24,30,30));
+            }
             View handle=new View(Ui.this);handle.setBackground(a.round(a.edge,4));
             LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(d(38),d(4));hp.gravity=CENTER;panel.addView(handle,hp);
             LinearLayout top=row();
@@ -205,7 +225,7 @@ abstract class Ui extends Activity {
         void group(String title){TextView t=text(title,14,a.primary,true);pad(t,7,14,7,5);fill(body,t);}
         void item(String icon,String title,String desc,Runnable job){item(icon,title,desc,a.primary,"next",job);}
         void item(String icon,String title,String desc,int color,String end,Runnable job){
-            LinearLayout line=row();line.setMinimumHeight(d(60));line.setBackground(a.ripple(Color.TRANSPARENT,17));
+            LinearLayout line=row();line.setTag(ROW);line.setMinimumHeight(d(60));line.setBackground(a.ripple(Color.TRANSPARENT,17));
             pad(line,7,9,7,9);
             View symbol=a.icon(icon,color,22);symbol.setBackground(a.round(color==a.bad?Art.mix(a.card,color,.13f):a.tint,22));
             add(line,symbol,40,40);space(line,13);
@@ -225,6 +245,7 @@ abstract class Ui extends Activity {
         }
         void show(){
             if(isFinishing()||isDestroyed())return;
+            gather(body,a.tint);
             sheets.add(dialog);dialog.setOnDismissListener(d->{sheets.remove(dialog);if(afterClose!=null)afterClose.run();});
             dialog.show();if(Ui.this instanceof Features&&((Features)Ui.this).sealed)dialog.hide();Window w=dialog.getWindow();w.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels,d(540)),W);
         }

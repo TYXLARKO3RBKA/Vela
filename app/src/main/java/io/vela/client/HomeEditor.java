@@ -57,7 +57,7 @@ abstract class HomeEditor extends Panels {
         if(view instanceof Welcome)((Welcome)view).restyle(draft);else view.invalidate();
     }
     private View swatch(int color,boolean selected){
-        GradientDrawable bg=a.round(color,32);bg.setStroke(Math.max(1,d(1)),a.edge);
+        GradientDrawable bg=a.plain(color,32);bg.setStroke(Math.max(1,d(1)),a.edge);
         View v=selected?a.icon("check",Art.foreground(color),17):new View(this);
         v.setBackground(bg);return v;
     }
@@ -187,7 +187,7 @@ abstract class HomeEditor extends Panels {
         Consumer<Boolean> paint=retype->{
             updating[0]=true;
             int color=sample.color(role);
-            GradientDrawable bg=a.round(color,17);bg.setStroke(d(1),a.edge);now.setBackground(bg);
+            GradientDrawable bg=a.plain(color,17);bg.setStroke(d(1),a.edge);now.setBackground(bg);
             if(retype){code.setText(hex(color));code.setSelection(code.length());}
             for(int i=0;i<3;i++){
                 int level=(color>>(16-i*8))&255;

@@ -47,6 +47,7 @@ abstract class Panels extends Features {
     }
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)wipeClip();}
     abstract void importTheme(String code);
+    abstract void importLook(String code);
     void reviewFeed(FeedDiff d,Profile.Batch batch){
         if(isFinishing()||isDestroyed())return;
         whenUnlocked(()->{
@@ -95,6 +96,7 @@ abstract class Panels extends Features {
     }
     void accept(String s){
         if(ThemeCode.matches(s)){importTheme(s);return;}
+        if(Looks.matches(s)){importLook(s);return;}
         try{s=Profile.importTarget(s);}
         catch(Profile.Problem invalid){app.message(invalid.getMessage());return;}
         if(s.startsWith("https://")&&!s.contains("\n")){
@@ -669,7 +671,7 @@ abstract class Panels extends Features {
     }
     private void about(){
         Sheet p=new Sheet("О Vela");
-        p.note("Версия 4.7.2 · Android · Xray-core 26.12.22 · sing-box 1.14.11-vela.1\n\nVela работает с твоими серверами. Ключи и подписки хранятся на устройстве в зашифрованном виде. Приложение не содержит рекламы и аналитики.");
+        p.note("Версия 4.8.0 · Android · Xray-core 26.12.22 · sing-box 1.14.11-vela.1\n\nVela работает с твоими серверами. Ключи и подписки хранятся на устройстве в зашифрованном виде. Приложение не содержит рекламы и аналитики.");
         fill(p.body,new SupportCard(this));space(p.body,16);
         p.note("Пинг показывает время HTTPS-запроса через сервер. В режиме строгой приватности проверка запускается вручную. Ошибка проверки не всегда означает, что VPN не работает.");
         p.note("Счётчики за сеанс приблизительные. Они включают запросы проверки. Чтобы блокировать трафик даже при остановке приложения, включи системную защиту в разделе «Защита при обрыве».");
@@ -1064,6 +1066,8 @@ abstract class Panels extends Features {
     abstract void modePanel();
     abstract void arrange();
     abstract void stylePanel();
+    abstract void looksPanel();
+    abstract void page(int next);
     abstract boolean minimalMode();
     abstract void settings();
     void option(Sheet s,String icon,String title,String desc,String key,boolean fallback,Runnable next){
@@ -1524,8 +1528,9 @@ abstract class Panels extends Features {
         p.item("globe","Язык · Language",app.prefs.getBoolean("en",false)?"English":"Русский",()->{
             app.prefs.edit().putBoolean("en",!app.prefs.getBoolean("en",false)).apply();recreate();
         });
-        p.item("info","О приложении","Vela 4.7.2 · Данные и лицензии",this::about);
+        p.item("info","О приложении","Vela 4.8.0 · Данные и лицензии",this::about);
         p.item("palette","Интерфейс","Тема, обои, часы и кнопки",this::stylePanel);
         p.item("ping","Тест скорости","Cloudflare · 5 MiB",this::speedMenu);
+        gather(page,a.card);
     }
 }

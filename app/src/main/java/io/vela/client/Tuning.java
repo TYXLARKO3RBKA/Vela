@@ -106,6 +106,37 @@ final class Tuning {
         JSONObject root=new JSONObject(config);
         root.getJSONArray("inbounds").getJSONObject(0).getJSONObject("settings").put("mtu",mtu);
         if(buffer>0)root.getJSONObject("policy").put("levels",obj("0",obj("bufferSize",buffer)));
+        dropQuic(root);
         return root.toString();
+    }
+    /**
+     * A server with Vision carries no QUIC, so the bundled core throws it away. But it keeps the UDP
+     * port of every such attempt until the tunnel is closed (Xray issue 7784). After some hours most ports are
+     * taken, and DNS queries from them get no answer. The same packets are refused by a rule here,
+     * before they reach the server. Such a refusal releases the port at once.
+     */
+    static void dropQuic(JSONObject root)throws Exception{
+        JSONArray outs=root.getJSONArray("outbounds");
+        if(!vision(outs))return;
+        JSONObject routing=root.optJSONObject("routing");
+        if(routing==null)root.put("routing",routing=obj("domainStrategy","AsIs","rules",arr()));
+        JSONArray old=routing.getJSONArray("rules"),rules=new JSONArray();
+        JSONObject refuse=obj("type","field","inboundTag",arr("tun"),"network","udp","port",443,"outboundTag","block");
+        for(int i=0;i<old.length();i++){
+            JSONObject rule=old.getJSONObject(i);
+            // A rule of the user that sends something through the server keeps everything but QUIC.
+            if(rule.optString("outboundTag").equals("proxy")&&rule.optJSONArray("inboundTag")!=null&&"tun".equals(rule.getJSONArray("inboundTag").optString(0))
+                &&!rule.optString("network").equals("tcp")&&rule.optInt("port",443)==443)
+                rules.put(new JSONObject(rule.toString()).put("network","udp").put("port",443).put("outboundTag","block"));
+            rules.put(rule);
+        }
+        routing.put("rules",rules.put(refuse));
+        for(int i=0;i<outs.length();i++)if(outs.getJSONObject(i).optString("tag").equals("block"))return;
+        outs.put(obj("tag","block","protocol","blackhole"));
+    }
+    /** The plain Vision flow only. With "-udp443" the server does carry QUIC. */
+    private static boolean vision(JSONArray outs)throws Exception{
+        JSONObject out=outs.getJSONObject(0),set=out.optJSONObject("settings");
+        return out.optString("protocol").equals("vless")&&set!=null&&set.optString("flow").equals("xtls-rprx-vision");
     }
 }

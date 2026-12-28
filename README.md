@@ -123,7 +123,7 @@ bash tests/descriptor.sh
 Для проверки установленной подписи после обновления используй Android SDK и доверенную копию прежнего APK.
 
 ~~~bash
-bash verify-android.sh Vela-4.7.2-Android-arm64.apk 64a056bf24e8094b31c23e687bc5df64d7c5c2d5eb45e0d51123beaa56c8ebfc
+bash verify-android.sh Vela-4.8.0-Android-arm64.apk 64a056bf24e8094b31c23e687bc5df64d7c5c2d5eb45e0d51123beaa56c8ebfc
 ~~~
 
 

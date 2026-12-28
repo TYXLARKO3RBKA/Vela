@@ -517,6 +517,8 @@ abstract class Features extends Ui {
         if(app.privateMode())p.item("shield","Строгая приватность","Автоматические проверки и выбор резерва приостановлены",this::privacyMode);
         if(app.privateMode()&&app.prefs.getBoolean("reconnect",true))
             p.note("При смене Wi-Fi и мобильной сети Vela заново подключится к тому же серверу без внешней проверки связи.");
+        if(app.prefs.getBoolean("reconnect",true))
+            p.note("Если трафик уходит, а ответа нет, Vela сама обновит соединение внутри туннеля. Для этого она смотрит только на счётчики и ничего не отправляет.");
         boolean second=app.prefs.getBoolean("secondSite",false);
         p.item("ping","Запасной сайт проверки","Если первый недоступен, проверить ещё один из Google, Cloudflare и Microsoft через VPN",a.primary,second?"check":null,()->{
             app.prefs.edit().putBoolean("secondSite",!second).apply();preferences();

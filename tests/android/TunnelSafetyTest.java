@@ -389,9 +389,10 @@ public class TunnelSafetyTest {
         app.prefs.edit().putBoolean("reconnect",true).putBoolean("failover",true).commit();
         act(Tunnel.START);state(App.ON);svc.latency=-1;
         for(int count=2;count<=4;count++){
-            final int expected=count;
+            final int expected=count;final long before=app.checkedAt;
             idle(Tunnel.CHECK_MS+1);
-            until("failed check",()->svc.checks>=expected&&(app.state==App.UNREACHABLE||svc.starts>=2));
+            // The state is left from the check before. Wait for this result, or the clock runs ahead of it.
+            until("failed check",()->svc.checks>=expected&&(app.state==App.UNREACHABLE&&app.checkedAt>before||svc.starts>=2));
         }
         until("fallback",()->svc.starts==2);
         assertEquals(1,svc.opens);assertTrue(svc.raw.valid());assertEquals(b,app.data.selected);
@@ -460,6 +461,15 @@ public class TunnelSafetyTest {
         state(App.HOLD);
         assertTrue(svc.healthReads>0);assertEquals(1,svc.counterReads);
         assertTrue(svc.raw.valid());assertEquals(1,svc.opens);assertEquals(0,svc.checks);
+    }
+    @Test public void silentReaderIsReplacedOnTheSameRoute()throws Exception{
+        Shadows.shadowOf(app.getSystemService(android.os.PowerManager.class)).setIsInteractive(true);app.showingTraffic=true;
+        act(Tunnel.START);state(App.ON);until("first counter",()->app.rx==1024);
+        svc.counters="proxy,uplink,900";
+        for(int i=0;i<14&&svc.starts<2;i++){idle(4000);Thread.sleep(1050);}
+        until("a new reader",()->svc.starts==2&&app.state==App.ON);
+        assertEquals("Private mode sends no probes",0,svc.checks);assertEquals(1,svc.opens);assertTrue(svc.raw.valid());
+        assertTrue(app.journal.dump().contains("STALL"));app.showingTraffic=false;
     }
     @Test public void privateRepeatedNetworkChangesKeepSameRoute()throws Exception{
         act(Tunnel.START);state(App.ON);

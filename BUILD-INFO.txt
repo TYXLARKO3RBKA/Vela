@@ -1,6 +1,6 @@
-Vela 4.7.2 ARM64, Android 9+, code 43
+Vela 4.8.0 ARM64, Android 9+, code 45
 Production io.vela.client · unsigned APK · VELA_UNSIGNED_ONLY=1 bash build.sh
-SHA-256 40a6b22d95a642a75ccef44181246a25e60eb4090b6e92e75dc9f0a510caa400
+SHA-256 23166155800ea53ea3354b1472493ea00d7c7343741d96adc6e0f8f0cb4da798
 Release certificate SHA-256 since 4.7.0 (a new key, no update over older production builds)
 64a056bf24e8094b31c23e687bc5df64d7c5c2d5eb45e0d51123beaa56c8ebfc
 Test channel io.vela.client.beta · VELA_BETA=1 bash build.sh
@@ -10,9 +10,12 @@ Xray 26.12.22 (cb0b20ee851d), AndroidLibXrayLite v26.12.22, sing-box 1.14.11-vel
 Go 1.27.5 for Xray, Go 1.26.12 for sing-box, NDK r29
 No signing keys are supplied.
 
-Public prerelease target v4.7.2 · Beta APK and sources only
+Public prerelease target v4.8.0 · Beta APK and sources only
 
-Previous build 4.7.1, code 42
+Previous build 4.7.2, code 43
+Unsigned SHA-256 40a6b22d95a642a75ccef44181246a25e60eb4090b6e92e75dc9f0a510caa400
+
+Build 4.7.1, code 42
 Unsigned SHA-256 6d99b295df4c27484bd32063bb58f8551e645bdc388953e339f1cee6cd98f283
 
 Build 4.2.0, code 35

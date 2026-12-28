@@ -118,7 +118,7 @@ final class Options {
         synchronized String dump(){return String.join("\n",list);}
         synchronized void clear(){list.clear();}
     }
-    enum Event { START, CONNECTED, LOST, HOLD, RETRY, SWITCH, STOP, IMPORT, REFRESH, SKIP, ERROR, NETWORK_CHANGED, PAUSE }
+    enum Event { START, CONNECTED, LOST, HOLD, RETRY, SWITCH, STOP, IMPORT, REFRESH, SKIP, ERROR, NETWORK_CHANGED, PAUSE, STALL }
     static final class Backup {
         static final int MAX=16*1024*1024;
         private static final byte[] MAGIC="VELA03".getBytes(StandardCharsets.US_ASCII);

@@ -23,13 +23,14 @@ final class Backdrop extends View {
     private static final float[][] ORBIT={
         {.215f,.071f,.053f,1.10f,5.55f},{.170f,.059f,.083f,2.25f,4.35f},{.145f,.097f,.061f,5.20f,1.00f},{.105f,.083f,.109f,3.60f,.30f},
         {.160f,.047f,.067f,.10f,2.50f},{.090f,.113f,.079f,4.30f,3.30f},{.125f,.067f,.091f,5.90f,.65f},{.078f,.103f,.127f,1.90f,2.05f}};
-    private static final int FRAME=42,CELLS=45000;
+    private static final int FRAME=42,CELLS=45000,COPY=170;
     private final Paint paint=new Paint(Paint.DITHER_FLAG);
     private final RectF place=new RectF();
     private final float density;
     private int bg,lively,quiet,mode=OFF,shade,columns,rows;
     private float cell,speed=1,depth;
     private boolean calm;
+    private int[] base;
     private Bitmap photo,grid;
     private int[] pixels;
     private float[] field;
@@ -42,6 +43,9 @@ final class Backdrop extends View {
     private double clock=8;
     private long last;
     private final Runnable tick=this::invalidate;
+    /** Glass cards show a blurred copy of this wallpaper. */
+    Glass glass;
+    private void fresh(){if(glass!=null)glass.later(0);}
     Backdrop(Art a,SharedPreferences p){
         super(a.ctx);app=(App)a.ctx.getApplicationContext();density=a.ctx.getResources().getDisplayMetrics().density;
         colors(a.bg,a.ink,a.muted,a.primary,accent(a,p));speed(speed(p));
@@ -55,13 +59,15 @@ final class Backdrop extends View {
         if(Tint.contrast(quiet,back)>Tint.contrast(lively,back))quiet=lively;
         // The scenes use several hues. Each one obeys the same contrast limits.
         float[] v=new float[3];Tint.hsv(accent,v);
+        base=new int[]{back,ink,muted,primary,accent};
         for(int i=0;i<Scenes.HUES;i++){
-            int c=i==0?accent:Tint.hsv(v[0]+(i==1?48:i==2?-62:150),Math.max(.42f,v[1]),v[2]);
-            bright[i]=i==0?lively:Tint.drop(back,c,new int[]{ink,muted},LIVELY);
-            pale[i]=i==0?quiet:Tint.drop(back,c,new int[]{ink,muted,primary},QUIET);
+            float own=Scenes.hue(mode-FIRST,i,v[0]);
+            int c=own<0&&i==0?accent:Tint.hsv(own>=0?own:v[0]+(i==1?48:i==2?-62:150),Math.max(own>=0?.5f:.42f,v[1]),own>=0?Math.max(v[2],.58f):v[2]);
+            bright[i]=i==0&&own<0?lively:Tint.drop(back,c,new int[]{ink,muted},LIVELY);
+            pale[i]=i==0&&own<0?quiet:Tint.drop(back,c,new int[]{ink,muted,primary},QUIET);
             if(Tint.contrast(pale[i],back)>Tint.contrast(bright[i],back))pale[i]=bright[i];
         }
-        bg=back;invalidate();
+        bg=back;invalidate();fresh();
     }
     static int accent(Art a,SharedPreferences p){
         return p.getInt("palette",4)==5?p.getInt("tri2",a.primary):Tint.vivid(a.seed,a.dark);
@@ -81,18 +87,33 @@ final class Backdrop extends View {
     void show(int choice,boolean animate){
         int next=resolve(choice,today());
         if(next!=mode){
-            mode=next;setVisibility(mode==OFF||mode==MOVIE?GONE:VISIBLE);
+            mode=next;if(mode>=FIRST)colors(base[0],base[1],base[2],base[3],base[4]);setVisibility(mode==OFF||mode==MOVIE?GONE:VISIBLE);
             if(scene!=null&&sceneMode!=mode){scene.drop();scene=null;sceneMode=-1;}
             if(mode!=PIXELS&&mode!=SMOOTH){grid=null;pixels=null;field=null;columns=0;}
-            invalidate();
+            invalidate();fresh();
         }
         boolean run=animate&&lively(mode);
         if(run==moving)return;
         moving=run;last=0;removeCallbacks(tick);
         if(moving)invalidate();
     }
-    void photo(Bitmap next,int percent){photo=next;shade=percent;if(mode==PHOTO)invalidate();}
-    void shade(int percent){shade=percent;if(mode==PHOTO)invalidate();}
+    void photo(Bitmap next,int percent){photo=next;shade=percent;if(mode==PHOTO){invalidate();fresh();}}
+    void shade(int percent){shade=percent;if(mode==PHOTO){invalidate();fresh();}}
+    @Override protected void onSizeChanged(int w,int h,int ow,int oh){super.onSizeChanged(w,h,ow,oh);fresh();}
+    /** The picture of this moment on another canvas. False when there is no wallpaper. */
+    boolean copy(Canvas c,int w,int h){
+        if(mode==OFF||mode==MOVIE||mode==PHOTO&&photo==null)return false;
+        if(mode==PHOTO){still(c,w,h);return true;}
+        if(mode>=FIRST){if(scene==null)return false;scene.draw(c,0);return true;}
+        if(grid==null)return false;
+        place.set(0,0,columns*cell,rows*cell);paint.setFilterBitmap(true);c.drawBitmap(grid,null,place,paint);return true;
+    }
+    private void still(Canvas c,int w,int h){
+        float z=Math.max((float)w/photo.getWidth(),(float)h/photo.getHeight());
+        float x=(w-photo.getWidth()*z)/2,y=(h-photo.getHeight()*z)/2;
+        place.set(x,y,w-x,h-y);paint.setFilterBitmap(true);c.drawBitmap(photo,null,place,paint);
+        c.drawColor(bg&0xffffff|Math.round(shade*2.55f)<<24);
+    }
     boolean empty(){return photo==null;}
     /** Fills x, y and squared radius of every drop. Everything follows from the time. */
     static void place(double t,float w,float h,float[] out){
@@ -132,11 +153,7 @@ final class Backdrop extends View {
         int w=getWidth(),h=getHeight();
         if(mode==OFF||mode==MOVIE||w<8||h<8)return;
         if(mode==PHOTO){
-            if(photo==null)return;
-            float z=Math.max((float)w/photo.getWidth(),(float)h/photo.getHeight());
-            float x=(w-photo.getWidth()*z)/2,y=(h-photo.getHeight()*z)/2;
-            place.set(x,y,w-x,h-y);paint.setFilterBitmap(true);c.drawBitmap(photo,null,place,paint);
-            c.drawColor(bg&0xffffff|Math.round(shade*2.55f)<<24);
+            if(photo!=null)still(c,w,h);
             return;
         }
         float passed=0;
@@ -146,6 +163,7 @@ final class Backdrop extends View {
             clock+=passed*speed;depth=calm?Math.min(1,depth+passed*2.2f):Math.max(0,depth-passed*2.2f);
             last=now;
         }
+        if(glass!=null)glass.later(COPY);
         if(mode>=FIRST){scene(c,w,h,passed*speed);return;}
         float size=Math.max(3*density,(float)Math.sqrt((double)w*h/CELLS));
         int across=(int)Math.ceil(w/size),down=(int)Math.ceil(h/size);
