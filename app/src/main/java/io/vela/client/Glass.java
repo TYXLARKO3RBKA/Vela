@@ -12,7 +12,7 @@ import java.util.*;
  * Text stays readable on any photo: every point of the glass is checked against the colours of the text.
  */
 final class Glass {
-    static final String ON="glass",CLEAR="glassClear",BLUR="glassBlur",DOCK="dock",HAZE="glassHaze";
+    static final String ON="glass",CLEAR="glassClear",BLUR="glassBlur",DOCK="dock",HAZE="glassHaze",KEYS="glassKeys",PANEL="glassSheet",MATTE="glassMatte";
     static final int CARD=0,SOFT=1,TINT=2,SOLID=3,SHEET=4;
     /** Side of a cell of the copy in dp. The picture is stretched smoothly, also in a wide window. */
     private static final float CELL=6.5f,OLD=9;
@@ -23,15 +23,28 @@ final class Glass {
     static int clear(SharedPreferences p){return Math.max(0,Math.min(100,p.getInt(CLEAR,60)));}
     static int blur(SharedPreferences p){return Math.max(0,Math.min(100,p.getInt(BLUR,45)));}
 
+    /** Buttons and windows are solid until the user asks for more. */
+    static int keys(SharedPreferences p){return Math.max(0,Math.min(100,p.getInt(KEYS,0)));}
+    static int panel(SharedPreferences p){return Math.max(0,Math.min(100,p.getInt(PANEL,0)));}
+    /** Alpha of a window. Without a blur behind it the window stays denser, or two texts would mix. */
+    static int sheet(int percent,boolean dark,boolean blurred){
+        int full=blurred?dark?0xcc:0xdc:0xfa,least=blurred?dark?0x8c:0x9c:0xe0;
+        return full-Math.round((full-least)*percent/100f);
+    }
+
     private final Art a;
     private final Backdrop back;
     private final LivePaper movie;
     private final Set<Pane> panes=new LinkedHashSet<>();
-    private int clear,blur,version,columns,rows,high;
+    /** Even surfaces without the shine and the bright rim. */
+    boolean matte;
+    private int clear,blur,keys,version,columns,rows,high;
     private float cell;
     private Bitmap fine;
     private int[] dots;
-    private BitmapShader through,frosted;
+    private BitmapShader through,frosted,tinted;
+    /** The wallpaper as it is seen beside the cards and through them. */
+    private int[] open,covered;
     /** The blurred wallpaper for the pages with lists. Null without wallpaper. */
     Bitmap haze;
     Runnable changed;
@@ -42,10 +55,20 @@ final class Glass {
     private final int[] spot=new int[2],origin=new int[2];
 
     Glass(Art art,Backdrop wallpaper,LivePaper film,SharedPreferences p){
-        a=art;back=wallpaper;movie=film;clear=clear(p);blur=blur(p);
+        a=art;back=wallpaper;movie=film;clear=clear(p);blur=blur(p);keys=keys(p);matte=p.getInt(MATTE,0)==1;
         back.glass=this;if(movie!=null)movie.glass=this;
     }
-    void look(int clearness,int blurring){clear=clearness;blur=blurring;update();}
+    void look(int clearness,int blurring,int buttons){clear=clearness;blur=blurring;keys=buttons;version++;update();}
+    boolean sheer(){return keys>0;}
+    private double solid(){return 1-keys*.0092;}
+    /** The accent of a button that has no wallpaper of its own behind it, as in a window. */
+    private int flat(){return keys==0?a.primary:Ink.of(a.onPrimary).cover(new int[]{a.card},1,1,a.primary,solid())[0];}
+    /** How opaque a painted button must be, so that its text is readable over every part of the wallpaper. */
+    float veil(int color,int text,boolean onCard){
+        if(keys==0)return 1;
+        int[] behind=onCard?covered:open;if(behind==null)behind=new int[]{onCard?a.card:a.bg};
+        return (float)Ink.of(text).least(behind,color,solid());
+    }
     /** Asks for a fresh copy. Moving wallpaper asks on every frame, so the copy is made only now and then. */
     void later(int pause){
         if(queued)return;
@@ -71,9 +94,10 @@ final class Glass {
             fine.getPixels(dots,0,columns*FINE,0,0,columns*FINE,rows*FINE);
             int[] soft=soften(dots,columns,rows,FINE,blur,OLD*unit()/cell);
             Ink ink=new Ink(a.ink,a.muted,a.primary);
-            through=shader(soft,columns,rows);frosted=shader(ink.cover(soft,columns,rows,a.card,thick()),columns,rows);
+            through=shader(soft,columns,rows);open=soft;covered=ink.cover(soft,columns,rows,a.card,thick());frosted=shader(covered,columns,rows);
+            tinted=keys==0?null:shader(Ink.of(a.onPrimary).cover(soft,columns,rows,a.primary,solid()),columns,rows);
             haze=Bitmap.createBitmap(ink.cover(soft,columns,rows,a.bg,.24),columns,rows,Bitmap.Config.ARGB_8888);
-        }else{through=frosted=null;haze=null;}
+        }else{through=frosted=tinted=null;open=covered=null;haze=null;}
         version++;moved();if(changed!=null)changed.run();
     }
     private float unit(){return a.dp(100)/100f;}
@@ -120,26 +144,39 @@ final class Glass {
         private static final double[] NEED={6,4.2,3.4};
         private static final float[] LINEAR=new float[256];
         static{for(int i=0;i<256;i++){double v=i/255d;LINEAR[i]=(float)(v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4));}}
-        private final double[] text=new double[3];
-        Ink(int ink,int muted,int primary){text[0]=light(ink);text[1]=light(muted);text[2]=light(primary);}
+        private final double[] text=new double[3],limit;
+        /** One text on a button. It is large or bold, so the usual limit is enough. */
+        static Ink of(int text){return new Ink(text,text,text,new double[]{4.5,4.5,4.5});}
+        Ink(int ink,int muted,int primary){this(ink,muted,primary,NEED);}
+        private Ink(int ink,int muted,int primary,double[] limits){limit=limits;text[0]=light(ink);text[1]=light(muted);text[2]=light(primary);}
         static double light(int c){return .2126*LINEAR[c>>16&255]+.7152*LINEAR[c>>8&255]+.0722*LINEAR[c&255];}
         private boolean fits(int c,double[] need){
             double l=light(c)+.05;
             for(int i=0;i<3;i++){double t=text[i]+.05;if(Math.max(l,t)/Math.min(l,t)<need[i])return false;}
             return true;
         }
-        /** Covers the picture with a plain colour, more than asked where the text needs it. The cover changes smoothly, so no border is seen. */
-        int[] cover(int[] picture,int columns,int rows,int plain,double least){
+        private double[] needs(int plain){
             double l=light(plain)+.05;double[] need=new double[3];
             // A palette may be paler than the limits. Then the glass is as readable as the plain card.
-            for(int i=0;i<3;i++){double t=text[i]+.05;need[i]=Math.min(NEED[i],Math.max(l,t)/Math.min(l,t)*.93);}
+            for(int i=0;i<3;i++){double t=text[i]+.05;need[i]=Math.min(limit[i],Math.max(l,t)/Math.min(l,t)*.93);}
+            return need;
+        }
+        private double dense(int under,int plain,double lo,double[] need){
+            if(fits(Tint.mix(under,plain,lo),need))return lo;
+            double hi=1;for(int k=0;k<6;k++){double m=(lo+hi)/2;if(fits(Tint.mix(under,plain,m),need))hi=m;else lo=m;}
+            return hi;
+        }
+        /** One cover that suits the whole picture. */
+        double least(int[] picture,int plain,double start){
+            double[] need=needs(plain);double most=start;int step=Math.max(1,picture.length/900);
+            for(int i=0;i<picture.length&&most<1;i+=step)most=dense(picture[i],plain,most,need);
+            return most;
+        }
+        /** Covers the picture with a plain colour, more than asked where the text needs it. The cover changes smoothly, so no border is seen. */
+        int[] cover(int[] picture,int columns,int rows,int plain,double least){
+            double[] need=needs(plain);
             float[] must=new float[picture.length];
-            for(int i=0;i<must.length;i++){
-                double lo=least,hi=1;
-                if(!fits(Tint.mix(picture[i],plain,lo),need))for(int k=0;k<6;k++){double m=(lo+hi)/2;if(fits(Tint.mix(picture[i],plain,m),need))hi=m;else lo=m;}
-                else hi=lo;
-                must[i]=(float)hi;
-            }
+            for(int i=0;i<must.length;i++)must[i]=(float)dense(picture[i],plain,least,need);
             float[] even=must.clone();
             for(int pass=0;pass<2;pass++){box(even,columns,rows,1,columns,2);box(even,rows,columns,columns,1,2);}
             int[] out=new int[picture.length];
@@ -246,7 +283,7 @@ final class Glass {
             View v=owner();boolean here=v!=null&&glass.back.isAttachedToWindow()&&v.getRootView()==glass.back.getRootView();
             boolean inner=(kind==SOFT||kind==TINT)&&v!=null&&nested(v);
             trace(0);pen.setStyle(Paint.Style.FILL);pen.setShader(null);
-            boolean lens=here&&!inner&&kind!=SOLID&&kind!=SHEET&&glass.frosted!=null;
+            boolean lens=here&&!inner&&kind!=SHEET&&(kind==SOLID?glass.tinted:glass.frosted)!=null;
             float scale=1;
             if(lens){
                 v.getLocationInWindow(glass.spot);x=glass.spot[0];y=glass.spot[1];drawn=glass.version;glass.panes.add(this);
@@ -254,15 +291,16 @@ final class Glass {
                 for(View p=v;p!=null;p=p.getParent() instanceof View?(View)p.getParent():null)scale*=p.getScaleX();
                 if(!(scale>.05f))scale=1;
                 boolean live=v==glass.over&&glass.overFrosted!=null;
-                near=live?glass.overThrough:glass.through;BitmapShader face=live?glass.overFrosted:glass.frosted;
+                near=live?glass.overThrough:glass.through;BitmapShader face=live?glass.overFrosted:kind==SOLID?glass.tinted:glass.frosted;
                 step=live?glass.overCell:glass.cell;fromX=live?glass.overAt[0]:glass.origin[0];fromY=live?glass.overAt[1]:glass.origin[1];
                 place(face,scale,1,1);pen.setShader(face);pen.setColor(fade(WHITE,1));c.drawPath(shape,pen);pen.setShader(null);
             }else if(kind==SHEET){pen.setColor(color);pen.setAlpha(Math.round((color>>>24)*alpha/255f));c.drawPath(shape,pen);}
-            else if(kind==SOLID){pen.setColor(fade(color,1));c.drawPath(shape,pen);}
+            else if(kind==SOLID){pen.setColor(fade(glass.flat(),1));c.drawPath(shape,pen);}
             else if(!inner||kind==CARD){pen.setColor(fade(a.card,1));c.drawPath(shape,pen);}
             if(kind==SOFT||kind==TINT){pen.setColor(fade(a.primary,kind==SOFT?a.dark?.24:.17:a.dark?.15:.11));c.drawPath(shape,pen);}
             if(glow>0){pen.setColor(fade(a.primary,(a.dark?.34:.26)*glow));c.drawPath(shape,pen);}
             float unit=a.dp(100)/100f;boolean big=b.height()>=34*unit&&b.width()>=34*unit;
+            if(glass.matte){pen.setAlpha(255);return;}
             // The rim bends light: the closer to the edge, the deeper from inside the card the picture comes.
             // Thin rings with a growing shift make one smooth curve without a border of its own.
             if(lens&&big){
@@ -271,7 +309,7 @@ final class Glass {
                 for(int i=0;i<RINGS;i++){
                     float t=(i+.5f)/RINGS,bend=(1-t)*(1-t),shift=2*deep*bend;
                     place(near,scale,b.width()/(b.width()-shift),b.height()/(b.height()-shift));
-                    trace(ring*(i+.5f));pen.setColor(fade(WHITE,(a.dark?.46:.4)*bend+.015));c.drawPath(shape,pen);
+                    trace(ring*(i+.5f));pen.setColor(fade(WHITE,((a.dark?.46:.4)*bend+.015)*(kind==SOLID?glass.keys/100.:1)));c.drawPath(shape,pen);
                 }
                 pen.setShader(null);
             }

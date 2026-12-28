@@ -80,7 +80,7 @@ final class Dock extends ViewGroup {
         float in=a.dp(IN),high=(getHeight()-2*in)*(1-squash),top=(getHeight()-high)/2,round=high/2;
         pen.setStyle(Paint.Style.FILL);pen.setColor(a.glass==null?a.soft:a.primary);if(a.glass!=null)pen.setAlpha(a.dark?66:46);
         c.drawRoundRect(left,top,right,top+high,round,round,pen);
-        if(a.glass!=null){
+        if(a.glass!=null&&!a.glass.matte){
             float line=a.dp(1);pen.setStyle(Paint.Style.STROKE);pen.setStrokeWidth(line);pen.setColor(0xffffffff);pen.setAlpha(a.dark?52:150);
             c.drawRoundRect(left+line/2,top+line/2,right-line/2,top+high-line/2,round,round,pen);
         }

@@ -154,6 +154,13 @@ abstract class Ui extends Activity {
             job.run();
         }
         final LinearLayout body;
+        private View face;private boolean clear;
+        /** Shows another transparency of this window before it is saved. */
+        void see(int percent){
+            if(face==null)return;
+            int color=a.card&0xffffff|Glass.sheet(percent,a.dark,clear)<<24;
+            if(a.glass!=null)face.setBackground(a.glass.pane(Glass.SHEET,color,30,30));else face.setBackground(a.plain(color,30));
+        }
         Sheet(LinearLayout embedded){body=embedded;dialog=null;}
         Sheet(String title){
             body=col();
@@ -175,16 +182,17 @@ abstract class Ui extends Activity {
             w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);w.setDimAmount(.34f);
             w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
             dialog.setCanceledOnTouchOutside(true);
-            LinearLayout panel=col();panel.setBackground(a.round(a.card,30));pad(panel,17,10,17,12);
+            LinearLayout panel=col();panel.setBackground(a.round(a.card,30));face=panel;
             if(a.glass!=null){
                 // Where Android can blur the screen behind a window, the sheet is clear glass too.
-                boolean clear=Build.VERSION.SDK_INT>=31&&getWindowManager().isCrossWindowBlurEnabled();
+                clear=Build.VERSION.SDK_INT>=31&&getWindowManager().isCrossWindowBlurEnabled();
                 if(clear){
                     WindowManager.LayoutParams p=w.getAttributes();p.setBlurBehindRadius(d(24));w.setAttributes(p);
                     w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);w.setDimAmount(.2f);
                 }
-                panel.setBackground(a.glass.pane(Glass.SHEET,a.card&0xffffff|(clear?a.dark?0xcc:0xdc:0xfa)<<24,30,30));
+                see(Glass.panel(app.prefs));
             }
+            pad(panel,17,10,17,12);
             View handle=new View(Ui.this);handle.setBackground(a.round(a.edge,4));
             LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(d(38),d(4));hp.gravity=CENTER;panel.addView(handle,hp);
             LinearLayout top=row();

@@ -17,10 +17,10 @@ final class Looks {
     /** Numbers of a style with their limits. */
     private static final String[] NUMBERS={"palette","mode","powerMotion","powerTempo",Backdrop.MODE,Backdrop.SPEED,Snowfall.KEY,
         Effects.CONNECT,Effects.PAGES,Effects.TOUCH,"home.clock","home.dateStyle","home.badge","full.shape","easy.shape",
-        Glass.ON,Glass.CLEAR,Glass.BLUR,Glass.DOCK,Glass.HAZE};
-    private static final int[] MIN={0,0,0,50,0,20,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+        Glass.ON,Glass.CLEAR,Glass.BLUR,Glass.DOCK,Glass.HAZE,Glass.KEYS,Glass.PANEL,Glass.MATTE};
+    private static final int[] MIN={0,0,0,50,0,20,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
         MAX={App.PALETTES.length-1,2,Power.MOTIONS.length-1,200,Backdrop.LABELS.length-1,300,Snowfall.LABELS.length-1,
-            Effects.CONNECTS.length-1,Effects.PAGE.length-1,Effects.TOUCHES.length-1,2,2,2,Power.TILE,Power.TILE,1,100,100,1,1};
+            Effects.CONNECTS.length-1,Effects.PAGE.length-1,Effects.TOUCHES.length-1,2,2,2,Power.TILE,Power.TILE,1,100,100,1,1,100,100,1};
     private static final String[] COLORS=new String[ThemeCode.COLORS.length+3];
     static{System.arraycopy(ThemeCode.COLORS,0,COLORS,0,ThemeCode.COLORS.length);for(int i=0;i<3;i++)COLORS[ThemeCode.COLORS.length+i]="tri"+i;}
     private Looks(){}

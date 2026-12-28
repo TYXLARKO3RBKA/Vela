@@ -462,9 +462,11 @@ abstract class Design extends HomeEditor {
         move.start();
     }
     /** Glass cards, the floating menu and the blurred wallpaper, with a small stage that shows the result at once. */
-    void glassPanel(){
-        Sheet s=new Sheet("Жидкое стекло");SharedPreferences p=app.prefs;
-        boolean[] ice={p.getInt(Glass.ON,0)==1},dock={p.getInt(Glass.DOCK,0)==1},haze={p.getInt(Glass.HAZE,1)==1};int[] look={Glass.clear(p),Glass.blur(p)};
+    void glassPanel(){glassPanel(false);}
+    /** The same stage opens from "Transparency", then the glass is already on. */
+    void glassPanel(boolean clearer){
+        Sheet s=new Sheet(clearer?"Прозрачность":"Жидкое стекло");SharedPreferences p=app.prefs;
+        boolean[] ice={clearer||p.getInt(Glass.ON,0)==1},dock={p.getInt(Glass.DOCK,0)==1},haze={p.getInt(Glass.HAZE,1)==1},matte={p.getInt(Glass.MATTE,0)==1};int[] look={Glass.clear(p),Glass.blur(p),Glass.keys(p),Glass.panel(p)};
         int wall=Backdrop.mode(p);boolean moves=android.animation.ValueAnimator.areAnimatorsEnabled();
         Art art=new Art(this,app);Backdrop live=new Backdrop(art,p);LivePaper movie=new LivePaper(this,art.bg,()->{});movie.shade(LivePaper.shade(p));
         Glass glass=new Glass(art,live,movie,p);
@@ -486,8 +488,12 @@ abstract class Design extends HomeEditor {
         add(s.body,demo,F,286);space(s.body,12);
         LinearLayout more=col();
         flip(s.body,"drop","Стекло","Карточки просвечивают и ловят свет по краям",ice,()->{paint.run();unfold(more,ice[0]);});
-        bar(more,"Прозрачность",0,100,look[0],v->{look[0]=v;glass.look(look[0],look[1]);});
-        bar(more,"Размытие",0,100,look[1],v->{look[1]=v;glass.look(look[0],look[1]);});space(more,6);fill(s.body,more);more.setVisibility(ice[0]?View.VISIBLE:View.GONE);
+        Runnable fresh=()->{glass.look(look[0],look[1],look[2]);sign.invalidate();};
+        flip(more,"tiles","Матовое","Ровные карточки без бликов и светлых краёв",matte,()->{glass.matte=matte[0];paint.run();});
+        bar(more,"Карточки и вкладки",0,100,look[0],v->{look[0]=v;fresh.run();});
+        bar(more,"Кнопки",0,100,look[2],v->{look[2]=v;fresh.run();});
+        bar(more,"Окна",0,100,look[3],v->{look[3]=v;s.see(v);});
+        bar(more,"Размытие",0,100,look[1],v->{look[1]=v;fresh.run();});space(more,6);fill(s.body,more);more.setVisibility(ice[0]?View.VISIBLE:View.GONE);
         flip(s.body,"dock","Меню-капля","Плавающее меню, капля перетекает к выбранной вкладке",dock,paint);
         flip(s.body,"haze","Размытые обои","Там, где серверы и настройки, обои уходят в размытие",haze,()->{});
         if(wall==Backdrop.OFF)s.item("file","Поставить обои","Без них стеклу нечего размывать",()->paperPanel());
@@ -495,7 +501,12 @@ abstract class Design extends HomeEditor {
         s.note(app.lite()?"В лёгком режиме стекло выключено.":"Текст остаётся читаемым на любых обоях: где нужно, стекло становится плотнее.");
         paint.run();s.afterClose=glass::stop;
         s.submit("Сохранить",()->{
-            p.edit().putInt(Glass.ON,ice[0]?1:0).putInt(Glass.CLEAR,look[0]).putInt(Glass.BLUR,look[1]).putInt(Glass.DOCK,dock[0]?1:0).putInt(Glass.HAZE,haze[0]?1:0).apply();recreate();
+            SharedPreferences.Editor e=p.edit().putInt(Glass.ON,ice[0]?1:0).putInt(Glass.CLEAR,look[0]).putInt(Glass.BLUR,look[1]).putInt(Glass.DOCK,dock[0]?1:0).putInt(Glass.HAZE,haze[0]?1:0);
+            // Zero is not kept, so a style without these settings still opens in older versions.
+            if(look[2]>0)e.putInt(Glass.KEYS,look[2]);else e.remove(Glass.KEYS);
+            if(look[3]>0)e.putInt(Glass.PANEL,look[3]);else e.remove(Glass.PANEL);
+            if(matte[0])e.putInt(Glass.MATTE,1);else e.remove(Glass.MATTE);
+            e.apply();recreate();
         });
         s.show();
     }
@@ -979,6 +990,7 @@ abstract class Design extends HomeEditor {
         s.group("Оформление");
         s.item("bolt","Готовые стили","Цвета, обои, кнопки и анимации разом",this::looksPanel);
         s.item("drop","Жидкое стекло",Glass.on(app)?"Включено":"Прозрачные карточки и меню-капля",this::glassPanel);
+        s.item("haze","Прозрачность","Кнопки, вкладки, карточки и окна",()->glassPanel(true));
         s.item("moon","Тема",App.THEMES[app.prefs.getInt("mode",0)],()->choices("Тема","mode",App.THEMES,"moon"));
         int type=app.prefs.getInt("palette",4);
         if(type<0||type>=App.PALETTES.length)type=4;

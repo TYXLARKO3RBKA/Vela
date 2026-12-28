@@ -121,11 +121,11 @@ final class Power extends View {
                 // The accent spreads as a drop that starts at the sign.
                 double far=Math.hypot(Math.max(x,W-x),Math.max(y,H-y))*u;
                 plate.rewind();area.set(0,0,w,h);plate.addRoundRect(area,round,round,Path.Direction.CW);
-                c.save();c.clipPath(plate);brush.setStyle(Paint.Style.FILL);brush.setColor(a.primary);
+                c.save();c.clipPath(plate);brush.setStyle(Paint.Style.FILL);brush.setColor(a.primary);if(a.glass!=null)brush.setAlpha(Math.round(255*a.glass.veil(a.primary,a.onPrimary,true)));
                 if(progress>=1)c.drawRect(0,0,w,h,brush);
                 else{c.save();c.translate(x*u,y*u);c.rotate(progress*70);bloom(seal,(float)(far*1.09*progress),.08f*(1-progress));c.drawPath(seal,brush);c.restore();}
                 c.restore();
-                if(a.glass!=null){brush.setStyle(Paint.Style.STROKE);brush.setStrokeWidth(1.2f*u);brush.setColor(0xffffffff);brush.setAlpha((int)(90*Math.min(1,progress)));c.drawRoundRect(.6f*u,.6f*u,w-.6f*u,h-.6f*u,round,round,brush);brush.setAlpha(255);}
+                if(a.glass!=null&&!a.glass.matte){brush.setStyle(Paint.Style.STROKE);brush.setStrokeWidth(1.2f*u);brush.setColor(0xffffffff);brush.setAlpha((int)(90*Math.min(1,progress)));c.drawRoundRect(.6f*u,.6f*u,w-.6f*u,h-.6f*u,round,round,brush);brush.setAlpha(255);}
             }
             if(moving()&&motion!=4){
                 // A light runs around the edge while the engine works.
@@ -275,7 +275,9 @@ final class Power extends View {
         c.save();c.translate(-half*.72f,51-y);c.rotate(-19+wave*7);
         brush.setColor(pastel);c.drawRoundRect(-21,-10,21,10,10,10,brush);c.restore();
         }
-        c.save();c.translate(0,9);brush.setShader(shadow);c.drawCircle(0,0,108,brush);brush.setShader(null);c.restore();
+        c.save();c.translate(0,9);brush.setShader(shadow);
+        // The shadow would darken a see-through button from inside.
+        brush.setAlpha(main&&a.glass!=null&&a.glass.sheer()?70:255);c.drawCircle(0,0,108,brush);brush.setShader(null);brush.setAlpha(255);c.restore();
         float k=1-press*.077f+progress*.023f;
         float phase=(turn%360f)/360f;
         boolean movingEffect=moving()&&motion!=4;
@@ -301,8 +303,10 @@ final class Power extends View {
         if(movingEffect&&motion==3)k*=.96f+.065f*wave;
         c.save();c.scale(k,k);if(motion==0)c.rotate(turn);
         int base=small?Art.mix(a.soft,a.card,.17f):Art.mix(idle,active,progress);
-        brush.setColor(isEnabled()||moving()?base:Art.mix(base,a.bg,.28f));if(small&&a.glass!=null)brush.setAlpha(a.dark?178:205);c.drawPath(flower,brush);
-        if(a.glass!=null){
+        int mark=a.peony?Art.mix(powerInk,a.dark?0xff3e1a36:WHITE,progress):Art.foreground(base);
+        brush.setColor(isEnabled()||moving()?base:Art.mix(base,a.bg,.28f));if(small&&a.glass!=null)brush.setAlpha(a.dark?178:205);
+        else if(a.glass!=null)brush.setAlpha(Math.round(255*a.glass.veil(brush.getColor(),mark,false)));c.drawPath(flower,brush);
+        if(a.glass!=null&&!a.glass.matte){
             // A bright edge above and a faint one below, as on the cards.
             if(shineOn==null)shineOn=new LinearGradient(-50,-79,50,79,new int[]{0x96ffffff,0x18ffffff,0x18ffffff,0x52ffffff},new float[]{0,.4f,.68f,1},Shader.TileMode.CLAMP);
             brush.setStyle(Paint.Style.STROKE);brush.setStrokeWidth(small?2.4f:1.7f);brush.setColor(0xffffffff);brush.setShader(shineOn);c.drawPath(flower,brush);brush.setShader(null);brush.setStyle(Paint.Style.FILL);
@@ -315,7 +319,7 @@ final class Power extends View {
         }
         c.restore();
         c.save();c.scale(k,k);
-        brush.setColor(a.peony?Art.mix(powerInk,a.dark?0xff3e1a36:WHITE,progress):Art.foreground(base));
+        brush.setColor(mark);
         if(small){
             brush.setColor(a.primary);brush.setStyle(Paint.Style.STROKE);brush.setStrokeCap(Paint.Cap.ROUND);brush.setStrokeJoin(Paint.Join.ROUND);brush.setStrokeWidth(10);
             glyph(c);

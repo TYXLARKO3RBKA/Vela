@@ -1,7 +1,7 @@
-Vela 5.0.1 ARM64, Android 9+, code 47
+Vela 5.0.2 ARM64, Android 9+, code 48
 Production io.vela.client · unsigned APK · VELA_UNSIGNED_ONLY=1 bash build.sh
-SHA-256 b8160efce6edf52001175b911fa9f09f89ed34d335818bd4d8ff317739167588
-Android tests 204 of 204, desktop checks 15 of 15, configurations 24 of 24
+SHA-256 675e32372304a195e0067d89d35e69932d6e85a3c36a1307d4d0ba6af48e0876
+Android tests 207 of 207, desktop checks 15 of 15, configurations 24 of 24
 Release certificate SHA-256 since 4.7.0 (a new key, no update over older production builds)
 64a056bf24e8094b31c23e687bc5df64d7c5c2d5eb45e0d51123beaa56c8ebfc
 Test channel io.vela.client.beta · VELA_BETA=1 bash build.sh
@@ -12,11 +12,16 @@ Go 1.27.5 for Xray, Go 1.26.12 for sing-box, NDK r29
 No signing keys are supplied.
 
 Desktop x64 · bash pc/build.sh · Xray 26.11.9, sing-box 1.14.10, Temurin JRE 21.0.13.1+2
-Vela-5.0.1-linux-x64.tar.gz SHA-256 29f92ca28c686750a1c9575d62c9eac0ef310a3dbe5bafb7a0d5f4aa7c165e54
-Vela-5.0.1-windows-x64.zip SHA-256 a0403b58c3e105e9b3a6194087f7c0525f5265cc46dbf250b4d6516aa558c715
+Vela-5.0.2-linux-x64.tar.gz SHA-256 dcdedd4766871aabf342ca727ff2c61eeb726434ccad7b6a7a7da32a429b1798
+Vela-5.0.2-windows-x64.zip SHA-256 4d4b0decd3d2b6b44bbac7f2ec1180a536f867dfbabba3be4b6ebf8a6dd21522
 Not signed with a Microsoft certificate
 
-Previous build 5.0.0, code 46
+Previous build 5.0.1, code 47
+Unsigned SHA-256 b8160efce6edf52001175b911fa9f09f89ed34d335818bd4d8ff317739167588
+Linux SHA-256 29f92ca28c686750a1c9575d62c9eac0ef310a3dbe5bafb7a0d5f4aa7c165e54
+Windows SHA-256 a0403b58c3e105e9b3a6194087f7c0525f5265cc46dbf250b4d6516aa558c715
+
+Build 5.0.0, code 46
 Unsigned SHA-256 2976e6c818ffbd6b2c4dea33d04ce08ee63098e1bf8710feb9f53124847e46ef
 Linux SHA-256 376fce1135ad02fb2fdbe1ff9ab89c1fe637029ea8f1a53ea304d0ad0a8ffb40
 Windows SHA-256 555ebedae3ea183a8f90b4e9bad05787affd9741030cb638dc0b31eaf6359fe1

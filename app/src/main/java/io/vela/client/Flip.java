@@ -26,10 +26,10 @@ final class Flip extends FrameLayout {
     }
     @Override protected void onDraw(Canvas c){
         float w=getWidth(),h=getHeight(),p=Math.max(0,Math.min(1,on)),in=Math.min(w,h)*(.04f*(1-on)),r=Math.min(w,h)*(.27f+.13f*p);
-        pen.setStyle(Paint.Style.FILL);pen.setColor(Art.mix(a.soft,a.primary,p));
+        pen.setStyle(Paint.Style.FILL);pen.setColor(Art.mix(a.soft,a.primary,p));if(a.glass!=null)pen.setAlpha(Math.round(255*(1-(1-a.glass.veil(a.primary,a.onPrimary,true))*p)));
         c.drawRoundRect(in,in,w-in,h-in,r,r,pen);
         pen.setStyle(Paint.Style.STROKE);pen.setStrokeWidth(a.dp(1));pen.setColor(0xffffffff);pen.setAlpha(a.dark?42:110);
-        if(a.glass!=null)c.drawRoundRect(in+1,in+1,w-in-1,h-in-1,r,r,pen);
+        if(a.glass!=null&&!a.glass.matte)c.drawRoundRect(in+1,in+1,w-in-1,h-in-1,r,r,pen);
     }
     @Override protected void onDetachedFromWindow(){if(turn!=null)turn.cancel();super.onDetachedFromWindow();}
 }
