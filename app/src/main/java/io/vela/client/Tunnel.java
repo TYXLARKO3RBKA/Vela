@@ -552,7 +552,7 @@ public class Tunnel extends VpnService {
         boolean held=fd!=null&&fd.getFileDescriptor().valid();
         app.ui.post(()->{
             if(!current(id))return;
-            if(!held){finishTunnel("Не удалось создать VPN. Проверь разрешение в настройках Android");return;}
+            if(!held){finishTunnel(Host.failure("Не удалось создать VPN. Проверь разрешение в настройках Android"));return;}
             generation++;
             cancelChecks();app.checkedAt=-1;
             // A stable local run resets backoff even with all external probes off.

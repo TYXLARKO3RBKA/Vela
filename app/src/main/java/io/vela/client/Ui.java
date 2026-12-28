@@ -17,7 +17,7 @@ abstract class Ui extends Activity {
     App app; Art a;
     final java.util.Set<EditText> privateFields=new java.util.HashSet<>();
     final java.util.Set<Dialog> sheets=new java.util.HashSet<>();
-    String tr(String value){return app.prefs.getBoolean("en",false)?Lang.english(value):value;}
+    String tr(String value){return Host.word(value,app.prefs.getBoolean("en",false));}
     final static int F=MATCH_PARENT,W=WRAP_CONTENT;
     final static int MID=Gravity.CENTER_VERTICAL, CENTER=Gravity.CENTER;
     final static Typeface MEDIUM=Typeface.create("sans-serif-medium",Typeface.NORMAL);
@@ -225,6 +225,7 @@ abstract class Ui extends Activity {
         void group(String title){TextView t=text(title,14,a.primary,true);pad(t,7,14,7,5);fill(body,t);}
         void item(String icon,String title,String desc,Runnable job){item(icon,title,desc,a.primary,"next",job);}
         void item(String icon,String title,String desc,int color,String end,Runnable job){
+            if(Host.PC&&Host.hides(title))return;
             LinearLayout line=row();line.setTag(ROW);line.setMinimumHeight(d(60));line.setBackground(a.ripple(Color.TRANSPARENT,17));
             pad(line,7,9,7,9);
             View symbol=a.icon(icon,color,22);symbol.setBackground(a.round(color==a.bad?Art.mix(a.card,color,.13f):a.tint,22));
@@ -232,8 +233,8 @@ abstract class Ui extends Activity {
             LinearLayout content=col();TextView t=text(title,16,color==a.bad?color:a.ink,true);fill(content,t);
             if(desc!=null&&!desc.isEmpty()){
                 space(content,2);
-                TextView subtitle=job==null?text(desc,14,a.muted,false):label(desc,13,a.muted,false);
-                if(job==null)subtitle.setLineSpacing(d(2),1);
+                TextView subtitle=job==null||Host.PC?text(desc,14,a.muted,false):label(desc,13,a.muted,false);
+                if(job==null||Host.PC)subtitle.setLineSpacing(d(2),1);
                 fill(content,subtitle);
             }
             add(line,content,0,W,1);

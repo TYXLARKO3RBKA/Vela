@@ -14,8 +14,9 @@ import java.util.*;
 final class Glass {
     static final String ON="glass",CLEAR="glassClear",BLUR="glassBlur",DOCK="dock",HAZE="glassHaze";
     static final int CARD=0,SOFT=1,TINT=2,SOLID=3,SHEET=4;
-    /** Width of the copy in cells. A cell is about 9 dp, and the picture is stretched smoothly. */
-    static final int COLUMNS=44;
+    /** Side of a cell of the copy in dp. The picture is stretched smoothly, also in a wide window. */
+    private static final float CELL=6.5f,OLD=9;
+    static int columns(float dp){return Math.max(40,Math.min(200,Math.round(dp/CELL)));}
     private static final int FINE=3;
     static boolean on(App app){return !app.lite()&&app.prefs.getInt(ON,0)==1;}
     static boolean dock(App app){return !app.lite()&&app.prefs.getInt(DOCK,0)==1;}
@@ -50,7 +51,7 @@ final class Glass {
         if(queued)return;
         queued=true;back.postDelayed(work,Math.max(0,last+pause-android.os.SystemClock.uptimeMillis()));
     }
-    void stop(){back.removeCallbacks(work);queued=false;panes.clear();}
+    void stop(){back.removeCallbacks(work);if(over!=null)over.removeCallbacks(overWork);over=under=null;queued=false;panes.clear();}
     private void update(){
         queued=false;last=android.os.SystemClock.uptimeMillis();
         // The drawn wallpaper is hidden while a video plays, so the size comes from the place of both.
@@ -58,9 +59,9 @@ final class Glass {
         int w=host.getWidth(),h=host.getHeight();
         if(w<8||h<8)return;
         high=h;
-        cell=w/(float)COLUMNS;int down=(int)Math.ceil(h/cell);
-        if(fine==null||rows!=down){
-            columns=COLUMNS;rows=down;fine=Bitmap.createBitmap(columns*FINE,rows*FINE,Bitmap.Config.ARGB_8888);dots=new int[columns*FINE*rows*FINE];
+        int across=columns(w/unit());cell=w/(float)across;int down=(int)Math.ceil(h/cell);
+        if(fine==null||rows!=down||columns!=across){
+            columns=across;rows=down;fine=Bitmap.createBitmap(columns*FINE,rows*FINE,Bitmap.Config.ARGB_8888);dots=new int[columns*FINE*rows*FINE];
         }
         Canvas c=new Canvas(fine);c.drawColor(a.bg);c.save();c.scale(FINE/cell,FINE/cell);
         boolean seen;
@@ -68,26 +69,30 @@ final class Glass {
         c.restore();
         if(seen){
             fine.getPixels(dots,0,columns*FINE,0,0,columns*FINE,rows*FINE);
-            int[] soft=soften(dots,columns,rows,FINE,blur);
+            int[] soft=soften(dots,columns,rows,FINE,blur,OLD*unit()/cell);
             Ink ink=new Ink(a.ink,a.muted,a.primary);
-            through=shader(soft);frosted=shader(ink.cover(soft,columns,rows,a.card,1-clear*.0078));
+            through=shader(soft,columns,rows);frosted=shader(ink.cover(soft,columns,rows,a.card,thick()),columns,rows);
             haze=Bitmap.createBitmap(ink.cover(soft,columns,rows,a.bg,.24),columns,rows,Bitmap.Config.ARGB_8888);
         }else{through=frosted=null;haze=null;}
         version++;moved();if(changed!=null)changed.run();
     }
-    private BitmapShader shader(int[] pixels){
+    private float unit(){return a.dp(100)/100f;}
+    /** The least part of plain colour in the glass. The text may ask for more. */
+    private double thick(){return 1-clear*.0092;}
+    private static BitmapShader shader(int[] pixels,int columns,int rows){
         // A new picture every time: the previous one may still be on its way to the screen.
         return new BitmapShader(Bitmap.createBitmap(pixels,columns,rows,Bitmap.Config.ARGB_8888),Shader.TileMode.CLAMP,Shader.TileMode.CLAMP);
     }
     /** Averages the fine picture into cells, blurs it and makes the colours a little richer, as real glass does. */
-    static int[] soften(int[] fine,int columns,int rows,int step,int blur){
+    static int[] soften(int[] fine,int columns,int rows,int step,int blur){return soften(fine,columns,rows,step,blur,1);}
+    static int[] soften(int[] fine,int columns,int rows,int step,int blur,float size){
         float[][] rgb=new float[3][columns*rows];
         for(int y=0,at=0;y<rows;y++)for(int x=0;x<columns;x++,at++){
             int r=0,g=0,b=0;
             for(int j=0;j<step;j++)for(int i=0;i<step;i++){int p=fine[(y*step+j)*columns*step+x*step+i];r+=p>>16&255;g+=p>>8&255;b+=p&255;}
             float n=step*step;rgb[0][at]=r/n;rgb[1][at]=g/n;rgb[2][at]=b/n;
         }
-        float radius=.5f+blur*.035f;
+        float radius=(.5f+blur*.035f)*size;
         for(float[] plane:rgb)for(int pass=0;pass<2;pass++){box(plane,columns,rows,1,columns,radius);box(plane,rows,columns,columns,1,radius);}
         int[] out=new int[columns*rows];
         for(int i=0;i<out.length;i++){
@@ -153,7 +158,45 @@ final class Glass {
             if(spot[1]+v.getHeight()<-high/4||spot[1]>high*5/4)continue;
             p.invalidateSelf();
         }
+        follow();
     }
+    // ---- Glass that floats over the page ---------------------------------------
+    /** Cards slide under the menu, so it needs a picture of them and not only of the wallpaper. */
+    private static final int LIVE=4,STEP=2,REST=Host.PC?24:55;
+    private View over,under;
+    private BitmapShader overThrough,overFrosted;
+    private Bitmap shot;private int[] shotDots;
+    private float overCell;private final int[] overAt=new int[2];
+    private boolean overQueued;private long overLast;
+    private final Runnable overWork=this::peek;
+    void over(View pane,View page){over=pane;under=page;}
+    private void follow(){
+        if(over==null||overQueued||!over.isShown())return;
+        overQueued=true;over.postDelayed(overWork,Math.max(0,overLast+REST-android.os.SystemClock.uptimeMillis()));
+    }
+    private void peek(){
+        overQueued=false;overLast=android.os.SystemClock.uptimeMillis();
+        if(over==null||!over.isAttachedToWindow()||over.getWidth()<8||!under.isShown())return;
+        float side=LIVE*unit();int edge=Math.round(3*side);
+        int wide=(int)Math.ceil((over.getWidth()+2*edge)/side),tall=(int)Math.ceil((over.getHeight()+2*edge)/side);
+        int[] at=new int[2],page=new int[2],wall=new int[2];over.getLocationInWindow(at);under.getLocationInWindow(page);back.getLocationInWindow(wall);
+        at[0]-=edge;at[1]-=edge;
+        try{
+            if(shot==null||shot.getWidth()!=wide*STEP||shot.getHeight()!=tall*STEP){shot=Bitmap.createBitmap(wide*STEP,tall*STEP,Bitmap.Config.ARGB_8888);shotDots=new int[wide*STEP*tall*STEP];}
+            Canvas c=new Canvas(shot);c.drawColor(a.bg);c.scale(STEP/side,STEP/side);
+            if(haze!=null){
+                RectF place=new RectF(0,0,cell*columns,cell*rows);place.offset(wall[0]-at[0],wall[1]-at[1]);c.drawBitmap(haze,null,place,new Paint(Paint.FILTER_BITMAP_FLAG));
+            }
+            c.translate(page[0]-at[0]-under.getScrollX(),page[1]-at[1]-under.getScrollY());
+            under.draw(c);
+            shot.getPixels(shotDots,0,wide*STEP,0,0,wide*STEP,tall*STEP);
+            int[] soft=soften(shotDots,wide,tall,STEP,blur,1.15f);
+            overThrough=shader(soft,wide,tall);overFrosted=shader(new Ink(a.ink,a.muted,a.primary).cover(soft,wide,tall,a.card,Math.min(.9,thick()+.1)),wide,tall);
+            overCell=side;overAt[0]=at[0];overAt[1]=at[1];
+        }catch(RuntimeException picture){overThrough=overFrosted=null;over=null;return;} // The wallpaper alone, as before.
+        over.invalidate();
+    }
+
     Pane pane(int kind,int color,float top,float bottom){return new Pane(this,a,kind,color,a.dp(top),a.dp(bottom));}
 
     /** One piece of glass: the wallpaper behind it, a tint, light that bends at the rim and shine along the edge. */
@@ -168,6 +211,8 @@ final class Glass {
         private LinearGradient edge,shine;
         private int alpha=255,drawn=-1,x,y;
         private Boolean inside;
+        private static final int RINGS=7;
+        private BitmapShader near;private float step;private int fromX,fromY;
         /** 0 leaves the tint as it is, 1 replaces it with the accent. For a selected row. */
         float glow;
         Pane(Glass glass,Art a,int kind,int color,float top,float bottom){this.glass=glass;this.a=a;this.kind=kind;this.color=color;this.top=top;this.bottom=bottom;}
@@ -208,17 +253,26 @@ final class Glass {
                 glass.back.getLocationInWindow(glass.origin);
                 for(View p=v;p!=null;p=p.getParent() instanceof View?(View)p.getParent():null)scale*=p.getScaleX();
                 if(!(scale>.05f))scale=1;
-                place(glass.frosted,scale,1);pen.setShader(glass.frosted);pen.setColor(fade(WHITE,1));c.drawPath(shape,pen);pen.setShader(null);
+                boolean live=v==glass.over&&glass.overFrosted!=null;
+                near=live?glass.overThrough:glass.through;BitmapShader face=live?glass.overFrosted:glass.frosted;
+                step=live?glass.overCell:glass.cell;fromX=live?glass.overAt[0]:glass.origin[0];fromY=live?glass.overAt[1]:glass.origin[1];
+                place(face,scale,1,1);pen.setShader(face);pen.setColor(fade(WHITE,1));c.drawPath(shape,pen);pen.setShader(null);
             }else if(kind==SHEET){pen.setColor(color);pen.setAlpha(Math.round((color>>>24)*alpha/255f));c.drawPath(shape,pen);}
             else if(kind==SOLID){pen.setColor(fade(color,1));c.drawPath(shape,pen);}
             else if(!inner||kind==CARD){pen.setColor(fade(a.card,1));c.drawPath(shape,pen);}
             if(kind==SOFT||kind==TINT){pen.setColor(fade(a.primary,kind==SOFT?a.dark?.24:.17:a.dark?.15:.11));c.drawPath(shape,pen);}
             if(glow>0){pen.setColor(fade(a.primary,(a.dark?.34:.26)*glow));c.drawPath(shape,pen);}
             float unit=a.dp(100)/100f;boolean big=b.height()>=34*unit&&b.width()>=34*unit;
-            // The rim works as a lens: it shows the wallpaper larger and brighter than the middle.
+            // The rim bends light: the closer to the edge, the deeper from inside the card the picture comes.
+            // Thin rings with a growing shift make one smooth curve without a border of its own.
             if(lens&&big){
-                pen.setStyle(Paint.Style.STROKE);place(glass.through,scale,1.55f);pen.setShader(glass.through);
-                for(int i=0;i<3;i++){float wide=(6.5f-2*i)*unit;trace(wide/2);pen.setStrokeWidth(wide);pen.setColor(fade(WHITE,a.dark?.17+.05*i:.08+.05*i));c.drawPath(shape,pen);}
+                float band=Math.min(9.5f*unit,Math.min(b.width(),b.height())*.2f),deep=Math.min(30*unit,Math.min(b.width(),b.height())*.42f),ring=band/RINGS;
+                pen.setStyle(Paint.Style.STROKE);pen.setStrokeWidth(ring+.6f);pen.setShader(near);
+                for(int i=0;i<RINGS;i++){
+                    float t=(i+.5f)/RINGS,bend=(1-t)*(1-t),shift=2*deep*bend;
+                    place(near,scale,b.width()/(b.width()-shift),b.height()/(b.height()-shift));
+                    trace(ring*(i+.5f));pen.setColor(fade(WHITE,(a.dark?.46:.4)*bend+.015));c.drawPath(shape,pen);
+                }
                 pen.setShader(null);
             }
             if(edge==null){
@@ -233,11 +287,11 @@ final class Glass {
             pen.setShader(null);pen.setAlpha(255);
         }
         /** Puts the shared picture where the wallpaper is. A zoom around the middle of the card bends the rim. */
-        private void place(BitmapShader s,float scale,float zoom){
+        private void place(BitmapShader s,float scale,float wide,float high){
             Matrix m=glass.matrix;Rect b=getBounds();
-            m.setScale(glass.cell,glass.cell);
-            m.postTranslate(glass.origin[0]-x,glass.origin[1]-y);m.postScale(1/scale,1/scale);
-            if(zoom!=1)m.postScale(zoom,zoom,b.exactCenterX(),b.exactCenterY());
+            m.setScale(step,step);
+            m.postTranslate(fromX-x,fromY-y);m.postScale(1/scale,1/scale);
+            if(wide!=1||high!=1)m.postScale(wide,high,b.exactCenterX(),b.exactCenterY());
             s.setLocalMatrix(m);
         }
         private static final int WHITE=0xffffffff;

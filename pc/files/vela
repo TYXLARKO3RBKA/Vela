@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Vela for Linux: opens the window or passes a command to the running copy.
+set -eu
+dir=$(dirname "$(readlink -f "$0")")
+exec "$dir/runtime/bin/java" -Xms24m -Xmx384m -XX:+UseSerialGC -XX:TieredStopAtLevel=4 -Xshare:auto -cp "$dir/Vela.jar:$dir/lib/*" io.vela.client.Desk "$@"

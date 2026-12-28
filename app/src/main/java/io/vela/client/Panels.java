@@ -669,9 +669,9 @@ abstract class Panels extends Features {
             });
         });
     }
-    private void about(){
+    void about(){
         Sheet p=new Sheet("О Vela");
-        p.note("Версия 4.8.0 · Android · Xray-core 26.12.22 · sing-box 1.14.11-vela.1\n\nVela работает с твоими серверами. Ключи и подписки хранятся на устройстве в зашифрованном виде. Приложение не содержит рекламы и аналитики.");
+        p.note("Версия 5.0.0 · Android · Xray-core 26.12.22 · sing-box 1.14.11-vela.1\n\nVela работает с твоими серверами. Ключи и подписки хранятся на устройстве в зашифрованном виде. Приложение не содержит рекламы и аналитики.");
         fill(p.body,new SupportCard(this));space(p.body,16);
         p.note("Пинг показывает время HTTPS-запроса через сервер. В режиме строгой приватности проверка запускается вручную. Ошибка проверки не всегда означает, что VPN не работает.");
         p.note("Счётчики за сеанс приблизительные. Они включают запросы проверки. Чтобы блокировать трафик даже при остановке приложения, включи системную защиту в разделе «Защита при обрыве».");
@@ -747,6 +747,7 @@ abstract class Panels extends Features {
         panel.show();
     }
     private String protectionStatus(){
+        if(Host.PC)return Host.state(app);
         if(app.tunnel!=null)app.tunnel.refreshPolicy();
         if(!app.policyKnown)return "Туннель и настройки Android";
         if(app.lockdown)return "Блокировка Android включена";
@@ -842,7 +843,7 @@ abstract class Panels extends Features {
         s.group("Подбор сервера");
         s.note("Проверим защищённые TCP-профили из всех групп по HTTPS и выберем самый быстрый из ответивших. Проверка не гарантирует доступ к конкретному сайту. VPN включается отдельно.");
         if(trial.targets.isEmpty())s.note("Добавь сервер с TLS или REALITY, например VLESS с Vision, WebSocket или gRPC.");
-        else s.submit("Проверить и выбрать · "+trial.targets.size(),()->runTrial(trial));
+        else s.submit(tr("Проверить и выбрать")+" · "+trial.targets.size(),()->runTrial(trial));
         s.show();
     }
     /** offer: opened right after the mode was enabled, so skip it when there is nothing to suggest. */
@@ -853,7 +854,7 @@ abstract class Panels extends Features {
         Vault.Entry current=app.data.current(),entry=app.data.entries.get(app.data.hop);
         boolean chain=!app.data.hop.isEmpty()&&(current==null?entry!=null:Chain.problem(app.data,current.p)==null);
         return new boolean[]{(current==null?Shield.NONE:Shield.level(current.p))>=Shield.TLS,app.guard(),app.privateMode(),Shield.strong(app.prefs),
-            Shield.feeds(app.prefs),app.lockdown,app.prefs.getBoolean("gate",false),chain};
+            Shield.feeds(app.prefs),Host.locked(app),Host.PC?app.prefs.getBoolean("clipWipe",true):app.prefs.getBoolean("gate",false),chain};
     }
     ShieldMap shieldMap(boolean compact,boolean[] before){
         String[] names=new String[SHIELDS.length];for(int i=0;i<names.length;i++)names[i]=tr(SHIELDS[i]);
@@ -873,7 +874,7 @@ abstract class Panels extends Features {
         s.group(tr("Включено")+" · "+count+" / "+done.length);
         String[] tips={current==null?"Сервер не выбран":Shield.describe(current.p),"Весь трафик идёт в туннель, без исключений","DNS через VPN, без фоновых запросов и HWID",
             "Слабые и открытые серверы не запустятся","Провайдер подписки не увидит твой IP",
-            app.policyKnown?(app.lockdown?"Включена":"Включи в настройках VPN"):"Проверяется при включённом VPN",gate?"Включён":"Включи в «Конфиденциальности»",
+            Host.PC?Host.state(app):app.policyKnown?(app.lockdown?"Включена":"Включи в настройках VPN"):"Проверяется при включённом VPN",done[6]?"Включён":"Включи в «Конфиденциальности»",
             chain&&entry!=null?tr("Вход")+" · "+entry.name():"Никто один не видит и тебя, и сайты"};
         Runnable[] jobs={null,this::guardSettings,this::privacyMode,()->toggleShield(Shield.STRONG,!strong),()->toggleShield(Shield.FEEDS,!feeds),
             this::guardPanel,this::vaultMenu,this::chainPanel};
@@ -1043,6 +1044,7 @@ abstract class Panels extends Features {
         panel.show();
     }
     void guardPanel(){
+        if(Host.PC){Host.guard(this);return;}
         Sheet panel=new Sheet("Защита при обрыве");
         String status=protectionStatus();
         panel.group("При смене сервера");
@@ -1072,7 +1074,7 @@ abstract class Panels extends Features {
     abstract void settings();
     void option(Sheet s,String icon,String title,String desc,String key,boolean fallback,Runnable next){
         boolean on=app.prefs.getBoolean(key,fallback);
-        s.item(icon,title,(on?"Вкл. · ":"Выкл. · ")+desc,a.primary,on?"check":null,()->{
+        s.item(icon,title,tr(on?"Вкл.":"Выкл.")+" · "+tr(desc),a.primary,on?"check":null,()->{
             app.prefs.edit().putBoolean(key,!on).apply();
             if(key.equals("tileDetails"))Quick.update(app);
             if(app.tunnel!=null&&(key.equals("noticeSpeed")||key.equals("keepCpu")))app.tunnel.noticeOptions();
@@ -1080,7 +1082,7 @@ abstract class Panels extends Features {
         });
     }
     String dnsSummary(Tuning t){
-        String type=t.resolver.isEmpty()?"DNS Android":t.resolver.startsWith("tls:")?"DoT":"DoH";
+        String type=t.resolver.isEmpty()?tr("DNS Android"):t.resolver.startsWith("tls:")?"DoT":"DoH";
         return t.strict?tr("Строгий DNS")+" · "+type:type;
     }
     void reportCard(Sheet s,Tunnel t,boolean onlyReality){
@@ -1178,7 +1180,7 @@ abstract class Panels extends Features {
         s.note(dnsSummary(t!=null&&t.tuning!=null?t.tuning:Tuning.read(app)));
         boolean only=app.prefs.getBoolean("onlyApps",false);
         int n=app.prefs.getStringSet(only?"included":"excluded",Collections.emptySet()).size();
-        if(app.guard())s.note("Без обхода VPN");else s.note((only?"Выбранных приложений для VPN · ":"Исключений приложений · ")+n);
+        if(app.guard())s.note("Без обхода VPN");else s.note(tr(only?"Выбранных приложений для VPN":"Исключений приложений")+" · "+n);
         s.note("Здесь показаны настройки и результат последней проверки. Это не тест утечек IP и DNS.");
         s.show();
     }
@@ -1489,6 +1491,7 @@ abstract class Panels extends Features {
         p.item("palette","Режим Vela",minimalMode()?"Одна кнопка":app.prefs.getBoolean("simple",false)?"Простой":"Полный",this::modePanel);
         p.item("person","Ник",nick(),this::editNick);
         p.item("link","Подписки","Импорт, обновление и отчёты",this::feeds);
+        Host.settings(this,p);
         p.group("Подключение");
         p.item("bolt","Соединение","Автоподключение, шторка и LAN",this::connection);
         p.item("gear","Туннель","Автонастройка, DNS и прокси",this::tunnelPanel);
@@ -1528,7 +1531,7 @@ abstract class Panels extends Features {
         p.item("globe","Язык · Language",app.prefs.getBoolean("en",false)?"English":"Русский",()->{
             app.prefs.edit().putBoolean("en",!app.prefs.getBoolean("en",false)).apply();recreate();
         });
-        p.item("info","О приложении","Vela 4.8.0 · Данные и лицензии",this::about);
+        p.item("info","О приложении","Vela 5.0.0 · Данные и лицензии",this::about);
         p.item("palette","Интерфейс","Тема, обои, часы и кнопки",this::stylePanel);
         p.item("ping","Тест скорости","Cloudflare · 5 MiB",this::speedMenu);
         gather(page,a.card);

@@ -41,6 +41,7 @@ final class Shield {
     /** Null when this server may be used with the current settings. */
     static String refuse(App app,Profile p){
         if(strong(app.prefs)&&level(p)<TLS)return "Шифрование этого сервера слишком слабое для выбранного режима";
+        String other=Host.refuse(app,p);if(other!=null)return other;
         return Chain.problem(app.data,p);
     }
 

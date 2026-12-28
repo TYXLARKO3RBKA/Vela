@@ -37,6 +37,21 @@ final class Firewall {
             for(String tool:owned)run(tool,"-I","OUTPUT","1","-j",CHAIN);
         }catch(Exception e){release();throw e;}
     }
+    /** Another server of the same session. The rule goes above the final DROP. */
+    void allow(InetAddress ip,int port)throws Exception{
+        String tool=TOOLS[ip instanceof Inet6Address?1:0];
+        if(!owned.contains(tool))throw new IOException();
+        for(String proto:new String[]{"tcp","udp"})run(tool,"-I",CHAIN,"3","-p",proto,"-d",ip.getHostAddress(),
+            "--dport",String.valueOf(port),"-m","owner","--uid-owner","0","-j","RETURN");
+    }
+    /** Removes a lock that a crashed copy has left. A new session needs the network to find its server. */
+    static void recover()throws Exception{
+        for(String tool:TOOLS){
+            if(!call(tool,"-S",CHAIN))continue;
+            while(call(tool,"-C","OUTPUT","-j",CHAIN))run(tool,"-D","OUTPUT","-j",CHAIN);
+            run(tool,"-F",CHAIN);run(tool,"-X",CHAIN);
+        }
+    }
     void release(){
         for(String tool:owned)try{
             call(tool,"-D","OUTPUT","-j",CHAIN);

@@ -120,12 +120,14 @@ final class Updates {
         PackageInfo old=installed();
         if(!r.pack.equals(app.getPackageName()))throw new Ota.Failure("На сайте лежит другая сборка. Vela и Vela Beta обновляются отдельно");
         if(r.code<=old.getLongVersionCode())return null;
+        // A computer only learns about the version and opens the page. Nothing is downloaded or run.
+        if(Host.PC)return r;
         if(!r.cert.equals(Features.signerHash(old)))throw new Ota.Failure("У твоей Vela другая подпись. Обновить её отсюда нельзя, поставь APK от разработчика заново");
         if(r.minSdk>Build.VERSION.SDK_INT)throw new Ota.Failure("Новая версия не поддерживает этот Android");
         return r;
     }
     void download(){
-        if(release==null||running())return;
+        if(Host.PC||release==null||running())return;
         Ota ota;
         try{ota=connect();}catch(IOException e){fail(e);return;}
         Ota.Release r=release;

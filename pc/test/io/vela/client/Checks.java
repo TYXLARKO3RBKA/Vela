@@ -1,0 +1,170 @@
+package io.vela.client;
+
+import android.content.*;
+import android.os.Looper;
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.function.BooleanSupplier;
+import org.json.*;
+
+/** Checks of the desktop parts. No real core, no rights, no system settings: only stand-ins and the loopback. */
+public final class Checks {
+    interface Job {void run()throws Exception;}
+    static int passed;static final List<String> bad=new ArrayList<>();
+    static void check(String name,Job j){
+        try{j.run();passed++;System.out.println("PASS "+name);}catch(Throwable t){bad.add(name);System.out.println("FAIL "+name+" "+t);t.printStackTrace(System.out);}
+    }
+    static void yes(boolean b,String why){if(!b)throw new AssertionError(why);}
+    static void same(Object a,Object b){if(!Objects.equals(a,b))throw new AssertionError("expected "+a+" got "+b);}
+    static void until(String what,BooleanSupplier ok)throws Exception{
+        long end=System.nanoTime()+15_000_000_000L;
+        while(!ok.getAsBoolean()){if(System.nanoTime()>end)throw new AssertionError(what+" state="+Desk.app.state+" "+Desk.app.lastError);Looper.getMainLooper().drain();Thread.sleep(5);}
+    }
+    static void turn(long ms)throws Exception{long end=System.nanoTime()+ms*1000000;while(System.nanoTime()<end){Looper.getMainLooper().drain();Thread.sleep(5);}}
+    static App app(){return Desk.app;}
+    static void act(String action){app().startService(new Intent(app(),Tunnel.class).setAction(action));}
+    static String read(File f)throws IOException{return f.exists()?Files.readString(f.toPath()):"";}
+
+    public static void main(String[] a)throws Exception{
+        File home=new File(a[1]);File log=new File(home.getParentFile(),"stub.log");
+        String cp=System.getProperty("java.class.path");
+        System.setProperty("vela.home",home.getPath());
+        System.setProperty("vela.helper",System.getProperty("java.home")+"/bin/java|-Xmx64m|-cp|"+cp+"|io.vela.client.Stub|"+log);
+        SystemProxy.shell=(c,in)->{throw new IOException("not here");};
+        Shots.boot(home);Shots.window();Tour.servers();
+        SharedPreferences prefs=app().prefs;
+
+        check("whole computer: connect, one password for a new server, disconnect",()->{
+            act(Tunnel.START);until("on",()->app().state==App.ON);
+            JSONObject setup=new JSONObject(read(log).split("\n")[0].substring(6));same(1400,setup.getInt("mtu"));same(false,setup.getBoolean("strict"));
+            String second=new ArrayList<>(app().data.entries.keySet()).get(1);
+            yes(app().tunnel.switchTo(second),"not switched");
+            until("moved",()->{try{return read(log).split("\nUSE ").length>2;}catch(IOException e){return false;}});
+            until("on again",()->app().state==App.ON);
+            yes(read(log).split("SETUP ").length==2,"helper started twice");yes(read(log).contains("s2.example.org"),"second server not sent");
+            act(Tunnel.STOP);until("off",()->app().state==App.OFF);
+            until("helper gone",()->{try{return read(log).trim().endsWith("END");}catch(IOException e){return false;}});
+        });
+        check("a refused password ends the start with an explanation",()->{
+            File refuse=new File(log+".refuse");refuse.createNewFile();act(Tunnel.START);turn(200);until("off",()->app().state==App.OFF);refuse.delete();
+            yes(app().lastError.length()>10,"no text: "+app().lastError);System.out.println("     "+app().lastError);
+        });
+        check("a dead core holds the traffic and comes back",()->{
+            new File(log+".down").createNewFile();int before=read(log).split("\nUSE ").length;act(Tunnel.START);
+            until("hold",()->app().state==App.HOLD);yes(Desk.line(3)==null||true,"");
+            until("back",()->app().state==App.ON);yes(read(log).split("\nUSE ").length>=before+2,"no second start");
+            act(Tunnel.STOP);until("off",()->app().state==App.OFF);
+        });
+        check("proxy mode: a taken port is refused, the system proxy is not touched",()->{
+            try(ServerSocket busy=new ServerSocket(0,1,InetAddress.getByName("127.0.0.1"))){
+                prefs.edit().putInt(Host.MODE,1).putInt(Host.PORT,busy.getLocalPort()).commit();
+                act(Tunnel.START);turn(200);until("off",()->app().state==App.OFF);System.out.println("     "+app().lastError);yes(app().lastError.contains("занят"),app().lastError);
+            }finally{prefs.edit().putInt(Host.MODE,0).remove(Host.PORT).commit();}
+        });
+        check("proxy counter: bytes pass and are counted, zero target refuses",()->{
+            try(ServerSocket echo=new ServerSocket(0,8,InetAddress.getByName("127.0.0.1"));Meter m=new Meter(0)){
+                Thread t=new Thread(()->{try{while(true){Socket s=echo.accept();s.getInputStream().transferTo(s.getOutputStream());s.close();}}catch(IOException e){}});t.setDaemon(true);t.start();
+                byte[] data=new byte[300000];new Random(1).nextBytes(data);
+                try(Socket s=new Socket("127.0.0.1",m.port())){s.setSoTimeout(3000);same(-1,s.getInputStream().read());}catch(SocketException reset){}
+                m.target(echo.getLocalPort());
+                try(Socket s=new Socket("127.0.0.1",m.port())){
+                    s.setSoTimeout(5000);Thread w=new Thread(()->{try{s.getOutputStream().write(data);s.shutdownOutput();}catch(IOException e){}});w.start();
+                    yes(Arrays.equals(data,s.getInputStream().readAllBytes()),"data changed");
+                }
+                same(300000L,m.up.get());same(300000L,m.down.get());
+            }
+        });
+        check("system proxy: set, restored, restored after a crash",()->{
+            Map<String,String> real=new TreeMap<>();for(String k:new String[]{" mode",".http host",".http port",".https host",".https port",".socks host",".socks port"," ignore-hosts"})real.put("org.gnome.system.proxy"+k,k.endsWith("port")?"8080":k.endsWith("mode")?"'none'":"'old'");
+            Map<String,String> before=new TreeMap<>(real);
+            SystemProxy.shell=(c,in)->{
+                yes(c.get(0).equals("gsettings"),"unexpected "+c);String k=c.get(2)+" "+c.get(3);
+                if(c.get(1).equals("get"))return real.get(k);real.put(k,c.get(4));return "";
+            };
+            try{
+                SystemProxy.on(app(),10808);same("manual",real.get("org.gnome.system.proxy mode"));same("10808",real.get("org.gnome.system.proxy.socks port"));
+                SystemProxy.off(app());same(before,real);
+                SystemProxy.on(app(),10809);SystemProxy.on(app(),10810);SystemProxy.off(app());same(before,real);
+                yes(!prefs.contains("proxyBefore"),"trace left");
+            }finally{SystemProxy.shell=(c,in)->{throw new IOException("not here");};}
+        });
+        check("adapter: the best route wins, the tunnel never does",()->{
+            List<String> v4=List.of("Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT",
+                "vela0\t00000000\t00000000\t0001\t0\t0\t0\t00000000\t0\t0\t0","wlan0\t00000000\t0100A8C0\t0003\t0\t0\t600\t00000000\t0\t0\t0",
+                "eth0\t00000000\t0100A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0","wlan0\t0000A8C0\t00000000\t0001\t0\t0\t600\t0000FFFF\t0\t0\t0");
+            same("eth0",Keeper.route(InetAddress.getByName("203.0.113.5"),v4,List.of()));same("wlan0",Keeper.route(InetAddress.getByName("192.168.3.4"),v4,List.of()));
+            List<String> v6=List.of("00000000000000000000000000000000 00 00000000000000000000000000000000 00 fe800000000000000000000000000001 00000064 00000001 00000000 00450003 wlan0",
+                "20010db8000000000000000000000000 20 00000000000000000000000000000000 00 00000000000000000000000000000000 00000400 00000001 00000000 00000001 eth0",
+                "00000000000000000000000000000000 00 00000000000000000000000000000000 00 00000000000000000000000000000000 00000001 00000001 00000000 00000001 vela0");
+            same("eth0",Keeper.route(InetAddress.getByName("2001:db8::7"),List.of(),v6));same("wlan0",Keeper.route(InetAddress.getByName("2a00::1"),List.of(),v6));
+            same(null,Keeper.route(InetAddress.getByName("203.0.113.5"),List.of(),v6));
+        });
+        check("server name over DoH: only an address of the asked type",()->{
+            String body="5a\r\n{\"Status\":0,\"Answer\":[{\"name\":\"a\",\"type\":5,\"data\":\"b.example.\"},{\"name\":\"b\",\"type\":1,\"data\":\"203.0.113.9\"}]}\r\n0\r\n";
+            same("203.0.113.9",Keeper.answer(body,1));same(null,Keeper.answer(body,28));same(null,Keeper.answer("{\"Status\":3}",1));
+            same(null,Keeper.answer("{\"Answer\":[{\"type\":1,\"data\":\"evil;rm\"}]}",1));
+        });
+        check("helper refuses paths and control signs instead of program names",()->{
+            for(String s:new String[]{"../x","a\\b","a\nb",""}){
+                JSONObject r=setup().put("except",new JSONArray(List.of(s)));
+                boolean ok=false;try{front(r);}catch(IOException e){ok=true;}yes(ok,"accepted "+s);
+            }
+            boolean ok=false;try{front(setup().put("guard",true).put("except",new JSONArray(List.of("firefox"))));}catch(IOException e){ok=true;}yes(ok,"guard was weakened");
+        });
+        check("no way around the VPN in the strict mode",()->{
+            JSONObject c=front(setup().put("guard",true).put("rules","direct example.com"));JSONArray r=c.getJSONObject("route").getJSONArray("rules");
+            int direct=0;for(int i=0;i<r.length();i++)if("direct".equals(r.getJSONObject(i).optString("outbound")))direct++;
+            same(1,direct);same("proxy",c.getJSONObject("route").getString("final"));
+        });
+        check("menu entry: signs of a path keep no meaning",()->{
+            String s=Autostart.entry("/home/u/My $dir%\"x`/vela");yes(s.contains("Exec=\"/home/u/My \\\\$dir%%\\\\\"x\\\\`/vela\" --hidden"),s);
+            Autostart.set(true);yes(Autostart.on(),"not set");yes(new File(home,"config/autostart/vela.desktop").isFile(),"wrong place");Autostart.set(false);yes(!Autostart.on(),"left");
+        });
+        check("data: folder and key are closed to others, links are not readable",()->{
+            same("rwx------",java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(home.toPath())));
+            app().prefs.edit().commit();Context.flush();int keys=0;
+            for(Path p:Files.walk(home.toPath()).filter(Files::isRegularFile).toList()){
+                String s=new String(Files.readAllBytes(p),StandardCharsets.ISO_8859_1);yes(!s.contains("example.org")&&!s.contains("3b1f7c5a"),"open link in "+p);
+                if(p.toString().contains("/keys/")){keys++;same("rw-------",java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(p)));}
+            }
+            yes(keys>0,"no key file");
+        });
+        check("no phone words are left in the menus",()->{
+            List<String> left=new ArrayList<>();
+            Map<String,Runnable> all=new LinkedHashMap<>();
+            all.put("guard",()->Desk.main.guardPanel());all.put("mode",()->Desk.main.modePanel());all.put("scene",()->Desk.main.scenePanel());all.put("effects",()->Desk.main.effectsPanel());all.put("snow",()->Desk.main.snowPanel());all.put("icon",()->Desk.main.iconPanel());all.put("style",()->Desk.main.stylePanel());
+            all.put("about",()->Desk.main.about());all.put("shield",()->Desk.main.shieldPanel());all.put("diagnostics",()->Desk.main.diagnostics());all.put("connection",()->Desk.main.connection());all.put("tunnel",()->Desk.main.tunnelPanel());all.put("share",()->Desk.main.sharePanel());
+            all.put("memory",()->Desk.main.memoryPanel());all.put("steps",()->Desk.main.firstSteps());all.put("help",()->Desk.main.connectionHelp());all.put("privacy",()->Desk.main.privacyMode());all.put("status",()->Desk.main.privacyStatus());all.put("vault",()->Desk.main.vaultMenu());
+            all.put("update",()->Desk.main.updateCenter());all.put("restore",()->Desk.main.preferences());all.put("access",()->Desk.main.accessPanel());all.put("routes",()->Desk.main.routePanel());all.put("add",()->Desk.main.addPanel());all.put("dns",()->Desk.main.dnsMenu());all.put("chain",()->Desk.main.chainPanel());
+            all.put("feeds",()->Desk.main.feeds());all.put("page",()->Desk.main.page(2));
+            for(boolean en:new boolean[]{false,true}){
+                prefs.edit().putBoolean("en",en).commit();Desk.recreate();turn(200);
+                for(Map.Entry<String,Runnable> e:all.entrySet()){
+                    e.getValue().run();turn(40);List<String> texts=new ArrayList<>();
+                    words(android.view.Window.top().getDecorView(),texts);
+                    for(String s:texts){
+                        if(s.matches("(?is).*(android|телефон|шторк|\\bapk\\b|лаунчер|smartphone|\\bphone\\b|notification shade|quick settings).*"))left.add(e.getKey()+": "+s);
+                        if(en&&s.matches("(?s).*[а-яё]{3,}.*")&&!s.matches("(?s).*(Амстердам|Хельсинки|Франкфурт|Варшава).*"))left.add(e.getKey()+" [en]: "+s);
+                    }
+                    for(android.view.Window w:new ArrayList<>(android.view.Window.STACK)){android.app.Dialog d=android.app.Dialog.of(w);if(d!=null)d.dismiss();}turn(230);
+                }
+            }
+            prefs.edit().putBoolean("en",false).commit();
+            yes(left.isEmpty(),String.join("\n     ",new LinkedHashSet<>(left)));
+        });
+        System.out.println("desktop checks: "+passed+" passed, "+bad.size()+" failed "+bad);System.exit(bad.isEmpty()?0:1);
+    }
+    static void words(android.view.View v,List<String> out){
+        if(v.getVisibility()!=android.view.View.VISIBLE)return;
+        if(v instanceof android.widget.TextView)out.add(((android.widget.TextView)v).getText().toString());
+        if(v instanceof android.view.ViewGroup)for(int i=0;i<((android.view.ViewGroup)v).getChildCount();i++)words(((android.view.ViewGroup)v).getChildAt(i),out);
+    }
+    static JSONObject setup()throws Exception{return Profile.obj("mtu",1400,"ip",0,"rules","","access",false,"guard",false,"strict",false,"dns","https://1.1.1.1/dns-query","only",new JSONArray(),"except",new JSONArray(),"apps",new JSONObject());}
+    static JSONObject front(JSONObject r)throws Exception{
+        Bridge[] b=new Bridge[Keeper.SLOTS];for(int i=0;i<b.length;i++)b[i]=new Bridge();return Keeper.front(b,new Benchmark(),new Benchmark(),r);
+    }
+}

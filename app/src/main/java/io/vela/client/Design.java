@@ -683,6 +683,7 @@ abstract class Design extends HomeEditor {
         if(request==WALL&&result==RESULT_OK&&data!=null&&data.getData()!=null)wallpaper(data.getData());
     }
     private void toggle(Sheet s,String name,String key,boolean fallback){
+        if(Host.PC&&Host.hides(name))return;
         LinearLayout l=row();pad(l,7,0,7,0);add(l,text(name,16,a.ink,true),0,W,1);
         Switch b=new Switch(this);b.setChecked(app.prefs.getBoolean(key,fallback));b.setContentDescription(name);
         b.setOnCheckedChangeListener((btn,v)->{

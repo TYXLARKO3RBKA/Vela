@@ -138,6 +138,8 @@ final class Art {
                 case "power":paint.setStrokeWidth(2.2f);c.drawArc(3,3,21,21,-51,282,false,paint);line(c,12,2,12,12);break;
                 case "plus":line(c,4.5f,12,19.5f,12);line(c,12,4.5f,12,19.5f);break;
                 case "close":line(c,6,6,18,18);line(c,6,18,18,6);break;
+                case "search":c.drawCircle(10.5f,10.5f,6.8f,paint);line(c,15.6f,15.6f,21,21);break;
+                case "copy":box(c,8,8,13,13,2.6f);line(c,4.6f,15.6f,3.4f,14.6f,3.4f,5,5,3.4f,14.6f,3.4f,15.6f,4.6f);break;
                 case "server":
                     box(c,2,3,20,7,2);box(c,2,14,20,7,2);line(c,6,6.5f,7,6.5f);line(c,6,17.5f,7,17.5f);break;
                 case "globe":

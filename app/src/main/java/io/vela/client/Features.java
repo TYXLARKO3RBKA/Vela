@@ -147,6 +147,7 @@ abstract class Features extends Ui {
             });
         }
         s.note("Профили и подписки шифруются в хранилище Vela. Для переноса нужна копия с паролем.");
+        if(Host.PC){s.show();return;}
         s.group("Доступ к приложению");
         boolean gate=app.prefs.getBoolean("gate",false);
         s.item("shield",gate?"Вход защищён":"Защитить вход",gate?"Системная проверка при входе":"Блокировка входа выключена",this::vaultMenu);
@@ -402,7 +403,11 @@ abstract class Features extends Ui {
         String block=u.obstacle();
         if(u.phase!=Updates.FAILED||block==null)
             p.note(block!=null?block:app.state==App.OFF?"VPN выключен, поэтому сайт обновлений увидит твой обычный IP-адрес.":"Запрос пойдёт через VPN. Сайт обновлений не увидит твой IP-адрес.");
-        if(known)p.submit(u.phase==Updates.FAILED?"Продолжить загрузку":"Скачать",u::download);
+        if(known&&Host.PC)p.submit("Открыть страницу загрузки",()->{
+            try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/TYXLARKO3RBKA/Vela/releases")));}
+            catch(RuntimeException e){app.message("Не удалось открыть браузер");}
+        });
+        else if(known)p.submit(u.phase==Updates.FAILED?"Продолжить загрузку":"Скачать",u::download);
         else p.submit("Проверить обновления",()->u.check(false));
     }
     private void installDownloaded(){

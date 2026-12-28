@@ -787,6 +787,7 @@ public final class Main extends Design {
                 action(link,tabs[i],()->page(n));dock.item(link,on,off,word);
             }
             FrameLayout.LayoutParams low=new FrameLayout.LayoutParams(W,W,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);low.setMargins(d(10),0,d(10),d(10));stage.addView(dock,low);
+            if(a.glass!=null)a.glass.over(dock,scroll);
         }
         banner=text("",15,a.onPrimary,true);banner.setBackground(a.round(a.primary,23));pad(banner,19,15,19,15);
         banner.setGravity(CENTER);banner.setElevation(d(12));banner.setVisibility(View.GONE);
@@ -794,7 +795,7 @@ public final class Main extends Design {
         tools=col();tools.setBackground(a.round(a.card,28));tools.setVisibility(View.GONE);add(page,tools,F,W);
         fx=new Effects(a);shell.addView(fx,F,F);
         FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(F,W,Gravity.TOP|Gravity.CENTER_HORIZONTAL);
-        bp.setMargins(d(14),d(10),d(14),0);root.addView(banner,bp);action(banner,"Закрыть уведомление",this::closeBanner);
+        bp.setMargins(d(14),d(10),d(14),0);if(Host.PC)banner.setMaxWidth(d(560));root.addView(banner,bp);action(banner,"Закрыть уведомление",this::closeBanner);
         tab=b==null?0:Math.min(2,Math.max(0,b.getInt("tab",0)));page(tab);
         protectWindows(getWindow());
         launchPending=b==null&&(simple()||app.prefs.getBoolean("launchBoth",false))&&Intent.ACTION_MAIN.equals(getIntent().getAction())&&getIntent().hasCategory(Intent.CATEGORY_LAUNCHER);
@@ -992,7 +993,7 @@ public final class Main extends Design {
     }
     private void display(){
         wipeClip();
-        if(app.state==App.ON&&!app.prefs.getBoolean("lockdownOffer",false))app.ui.post(this::offerLockdown);
+        if(!Host.PC&&app.state==App.ON&&!app.prefs.getBoolean("lockdownOffer",false))app.ui.post(this::offerLockdown);
         if(requested||launchPending||openExpiry)app.ui.post(this::afterUnlock);
         if(rendered!=app.data||wasLocked!=app.locked||wasBusy!=app.busy&&app.data.current()==null){
             rendered=app.data;wasLocked=app.locked;wasBusy=app.busy;

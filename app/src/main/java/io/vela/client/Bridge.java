@@ -12,6 +12,7 @@ final class Bridge {
     static final String HOST="127.0.0.1",METHOD="aes-128-gcm";
     final int port;
     final String secret;
+    Bridge(int port,String secret){this.port=port;this.secret=secret;}
     Bridge()throws Exception{
         byte[] bytes=new byte[32];new SecureRandom().nextBytes(bytes);
         secret=Base64.getEncoder().encodeToString(bytes);
