@@ -4,6 +4,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 out=build/pc/configs; rm -rf "$out"; bash pc/shots.sh Configs "$out" || exit 1
 work=build/pc/check; mkdir -p "$work"; [[ -x $work/xray ]] || unzip -qo libs/linux-x.zip xray -d "$work"
+cp app/src/main/assets/geo{ip,site}.dat "$work/"
 box=libs/sing-box-1.14.10-linux-amd64/sing-box; bad=0
 for f in "$out"/*.json; do
   name=$(basename "$f" .json)

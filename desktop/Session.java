@@ -34,6 +34,13 @@ final class Session implements AutoCloseable {
     volatile Process guard,worker;
     private volatile boolean closed;
 
+    private static final String[] MATCH={"domain_keyword","domain_regex","domain_suffix","domain"};
+    /** Fields of one rule that name a site are alternatives for sing-box. */
+    private static void sites(JSONObject rule,String code)throws Exception{
+        for(Geo.Site s:Geo.sites(code)){
+            if(s.type>=0&&s.type<MATCH.length)rule.append(MATCH[s.type],s.value);
+        }
+    }
     static JSONObject front(Bridge bridge,Routes policy)throws Exception{
         return front(bridge,policy,false);
     }
@@ -45,7 +52,10 @@ final class Session implements AutoCloseable {
         boolean direct=false;
         for(Routes.Rule r:policy.rules){
             JSONObject rule=new JSONObject();
+            if(Geo.list(r.kind)&&!Geo.known(r.kind,r.value))continue;
             switch(r.kind){
+                case "geoip":rule.put("ip_cidr",new JSONArray(Geo.ranges(r.value)));break;
+                case "geosite":sites(rule,r.value);break;
                 case "ip":rule.put("ip_cidr",arr(r.value));break;
                 case "domain":rule.put("domain_suffix",arr(r.value));break;
                 default:rule.put("network",r.kind).put("port",Integer.parseInt(r.value));

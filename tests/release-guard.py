@@ -29,6 +29,10 @@ for entry in app:
     bind={'.Expiry':'BIND_JOB_SERVICE','.Refresh':'BIND_JOB_SERVICE','.Quick$Switch':'BIND_QUICK_SETTINGS_TILE'}
     require(entry.tag=='service' and name in bind and entry.get(a+'permission')=='android.permission.'+bind[name],
             'Unexpected export '+str(name))
+tv=[x for x in app if x.tag=='activity-alias' and any(c.get(a+'name')=='android.intent.category.LEANBACK_LAUNCHER' for c in x.iter('category'))]
+require(len(tv)==5 and app.get(a+'banner')=='@drawable/banner','every icon must open the app on a TV')
+features={f.get(a+'name'):f.get(a+'required') for f in manifest if f.tag=='uses-feature'}
+require(features.get('android.hardware.touchscreen')=='false' and features.get('android.software.leanback')=='false','a TV has no touchscreen')
 print('PASS Android manifest, permissions and component visibility')
 if len(sys.argv)>1:
     with zipfile.ZipFile(sys.argv[1]) as bundle:

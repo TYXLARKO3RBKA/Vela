@@ -65,6 +65,15 @@ public final class Checks {
                 act(Tunnel.START);turn(200);until("off",()->app().state==App.OFF);System.out.println("     "+app().lastError);yes(app().lastError.contains("занят"),app().lastError);
             }finally{prefs.edit().putInt(Host.MODE,0).remove(Host.PORT).commit();}
         });
+        check("the local proxy asks for a password unless the system uses it",()->{
+            try{
+                yes(ProxyLine.guarded(app()),"open by default");String pass=ProxyLine.password(app());same(pass,ProxyLine.password(app()));yes(pass.length()==20&&!pass.equals(ProxyLine.fresh()),pass);
+                String plain="{\"inbounds\":[{\"port\":1}],\"outbounds\":[{\"tag\":\"proxy\",\"protocol\":\"freedom\"}]}";
+                JSONObject set=new JSONObject(ProxyLine.local(plain,new Bridge(),new Benchmark(),pass)).getJSONArray("inbounds").getJSONObject(0).getJSONObject("settings");
+                same("password",set.getString("auth"));same(pass,set.getJSONArray("accounts").getJSONObject(0).getString("pass"));
+                prefs.edit().putBoolean(Host.SYSTEM,true).commit();yes(!ProxyLine.guarded(app()),"browsers would lose the network");
+            }finally{prefs.edit().remove(Host.SYSTEM).remove(ProxyLine.PASS).commit();}
+        });
         check("proxy counter: bytes pass and are counted, zero target refuses",()->{
             try(ServerSocket echo=new ServerSocket(0,8,InetAddress.getByName("127.0.0.1"));Meter m=new Meter(0)){
                 Thread t=new Thread(()->{try{while(true){Socket s=echo.accept();s.getInputStream().transferTo(s.getOutputStream());s.close();}}catch(IOException e){}});t.setDaemon(true);t.start();

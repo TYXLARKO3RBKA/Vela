@@ -106,6 +106,7 @@ abstract class Ui extends Activity {
         if(hint!=null)v.setContentDescription(tr(hint));
         if(v instanceof LinearLayout||v instanceof Art.Mark||v instanceof Welcome)touchEffect(v);
         v.setFilterTouchesWhenObscured(true);
+        if(v.getForeground()==null)Host.focus(v,a);
         v.setFocusable(true);v.setOnClickListener(it->{
             if(Ui.this instanceof Features&&((Features)Ui.this).sealed)return;
             job.run();

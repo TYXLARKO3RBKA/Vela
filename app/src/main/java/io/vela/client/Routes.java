@@ -5,14 +5,14 @@ import java.util.*;
 import java.net.*;
 import static io.vela.client.Profile.*;
 
-/** The only source of policy is the local editor. No raw JSON or remote rule sets. */
+/** The only source of policy is the local editor. No raw JSON or remote rule sets: lists ship inside the app. */
 final class Routes {
     final List<Rule> rules=new ArrayList<>();
     static final class Rule {
         final String action,kind,value;
         Rule(String a,String k,String v){action=a;kind=k;value=v;}
     }
-    static final String HELP="Первое совпадение решает. Остальное идёт через VPN.\n\nvpn api.example.org\ndirect example.org\nblock 203.0.113.0/24\nblock udp:443\n\nДомен включает поддомены. Подходят также IPv4, IPv6, сети CIDR и tcp:порт. Домен определяется по HTTP, TLS или QUIC и может быть скрыт. direct раскрывает твой IP выбранным сайтам.";
+    static final String HELP="Первое совпадение решает. Остальное идёт через VPN.\n\nvpn api.example.org\ndirect example.org\nblock 203.0.113.0/24\nblock udp:443\ndirect geoip:ru\nblock geosite:category-ads-all\n\nДомен включает поддомены. Подходят также IPv4, IPv6, сети CIDR и tcp:порт. Домен определяется по HTTP, TLS или QUIC и может быть скрыт. direct раскрывает твой IP выбранным сайтам.";
     static final String[] CAPTIONS={"Через VPN","Напрямую","Заблокировать"};
     static final String[] ACTIONS={"vpn","direct","block"};
     static List<String> rows(String input){
@@ -36,8 +36,15 @@ final class Routes {
             catch(Exception e){throw new Problem("Проверь адрес сайта");}
         }
         String row=ACTIONS[action]+" "+dest.toLowerCase(Locale.ROOT);
-        try{new Routes(row);}catch(Problem ex){throw new Problem("Проверь сайт, IP или порт");}
+        try{checked(row);}catch(Problem ex){throw ex==NO_LIST?ex:new Problem("Проверь сайт, IP или порт");}
         return row;
+    }
+    private static final Problem NO_LIST=new Problem("Такого списка нет в Vela");
+    /** Saved rules may name a list that a later version drops, so only new input is checked against the files. */
+    static Routes checked(String input)throws Problem{
+        Routes r=new Routes(input);
+        for(Rule x:r.rules)if(Geo.list(x.kind)&&!Geo.known(x.kind,x.value))throw NO_LIST;
+        return r;
     }
     static String change(String input,int index,String replacement,boolean first)throws Problem{
         new Routes(input);
@@ -70,6 +77,8 @@ final class Routes {
                     kind=before(v,":"); int n=Integer.parseInt(after(v,":"));
                     if(n<1||n>65535)throw new IllegalArgumentException();
                     v=String.valueOf(n);
+                }else if(v.matches("geoip:([a-z]{2}|private)|geosite:[a-z0-9!_-]{1,60}")){
+                    kind=before(v,":");v=after(v,":");
                 }else if(v.contains(":")||v.contains("/")||v.matches("[0-9.]+")){
                     kind="ip";String ip=before(v,"/");int bits=ip.contains(":")?128:32;
                     if(bits==32){
@@ -124,6 +133,11 @@ final class Routes {
         int n=0;
         for(Rule r:rules){
             n++;
+            if(Geo.list(r.kind)){
+                boolean ours=input.kind.equals(r.kind.equals("geoip")?"ip":"domain");
+                try{if(!ours||!Geo.match(r.kind,r.value,input.value))continue;}catch(Exception e){continue;}
+                return "№ "+n+"  ·  "+CAPTIONS[Arrays.asList(ACTIONS).indexOf(r.action)]+"  ·  "+r.kind+":"+r.value;
+            }
             if(!r.kind.equals(input.kind))continue;
             boolean hit=r.value.equals(input.value);
             if(r.kind.equals("domain"))hit|=input.value.endsWith("."+r.value);
@@ -157,6 +171,8 @@ final class Routes {
         }
         boolean direct=false,protected853=false;
         for(Rule r:rules){
+            // The core refuses to start with a list it cannot find.
+            if(Geo.list(r.kind)&&!Geo.known(r.kind,r.value))continue;
             // Android Private DNS uses its own certificate. Keep 853 inside the VPN,
             // even when a wider rule requests direct access.
             if(strict&&!protected853&&r.action.equals("direct")){
@@ -170,6 +186,8 @@ final class Routes {
             JSONObject x=obj("type","field","inboundTag",arr("tun"),"outboundTag",tag);
             if(r.kind.equals("ip"))x.put("ip",arr(r.value));
             else if(r.kind.equals("domain"))x.put("domain",arr("domain:"+r.value));
+            else if(r.kind.equals("geoip"))x.put("ip",arr("geoip:"+r.value));
+            else if(r.kind.equals("geosite"))x.put("domain",arr("geosite:"+r.value));
             else x.put("network",r.kind).put("port",Integer.parseInt(r.value));
             list.put(x);
         }

@@ -688,7 +688,7 @@ abstract class Panels extends Features {
     }
     void about(){
         Sheet p=new Sheet("О Vela");
-        p.note("Версия 5.0.3 · Android · Xray-core 26.12.22 · sing-box 1.14.11-vela.1\n\nVela работает с твоими серверами. Ключи и подписки хранятся на устройстве в зашифрованном виде. Приложение не содержит рекламы и аналитики.");
+        p.note("Версия 5.0.4 · Android · Xray-core 26.12.22 · sing-box 1.14.11-vela.1\n\nVela работает с твоими серверами. Ключи и подписки хранятся на устройстве в зашифрованном виде. Приложение не содержит рекламы и аналитики.");
         fill(p.body,new SupportCard(this));space(p.body,16);
         p.note("Пинг показывает время HTTPS-запроса через сервер. В режиме строгой приватности проверка запускается вручную. Ошибка проверки не всегда означает, что VPN не работает.");
         p.note("Счётчики за сеанс приблизительные. Они включают запросы проверки. Чтобы блокировать трафик даже при остановке приложения, включи системную защиту в разделе «Защита при обрыве».");
@@ -801,17 +801,29 @@ abstract class Panels extends Features {
                 });
             }s.show();
         });
+        panel.item("globe","Страны и списки","Россия и другие страны, реклама",this::lists);
         panel.item("globe","Доменные зоны","Напрямую для выбранной страны",this::presets);
         panel.item("edit","Текстовый редактор","Все правила и примеры",this::routeText);
         panel.show();
     }
+    void lists(){
+        Sheet s=new Sheet("Страны и списки");
+        s.note("Списки лежат внутри Vela, из сети ничего не загружается. Страна IP берётся из реестров и может не совпадать с местом сервера.");
+        s.group("Страна напрямую");
+        for(String[] l:LISTS)s.item("globe",l[0],l[1].replace("direct ","").replace("\n"," · "),()->zoneWarning(l[1]));
+        s.group("Заблокировать");
+        s.item("close","Реклама и трекеры","geosite:category-ads-all",()->app.update(d->{d.routes=Routes.append(d.routes,ADS);return "Правила сохранены";},this::routePanel));
+        s.group("Другой список");
+        s.item("plus","Добавить по названию","geosite:youtube, geoip:de",()->ruleForm(-1,""));
+        s.show();
+    }
     void savePolicy(String value){
-        app.update(copy->{new Routes(value);copy.routes=value;return "Правила сохранены";},this::routePanel);
+        app.update(copy->{Routes.checked(value);copy.routes=value;return "Правила сохранены";},this::routePanel);
     }
     void ruleForm(int index,String old){
         Sheet s=new Sheet(index<0?"Новое правило":"Изменить правило");
         s.note("Введи адрес сайта, IP, сеть или порт. Поддомены сайта тоже попадут под правило.");
-        EditText dest=input("example.org, 10.0.0.0/8 или udp:443",false);
+        EditText dest=input("example.org, 10.0.0.0/8, udp:443, geoip:de",false);
         if(index>=0)dest.setText(Routes.target(old));
         fill(s.body,dest);
         TextView error=text("",13,a.bad,false);fill(s.body,error);
@@ -1054,7 +1066,7 @@ abstract class Panels extends Features {
         panel.note("Чтобы вернуть весь трафик в VPN, очисти поле и сохрани.");
         add(panel.body,button("Сохранить",null,true,()->{
             String value=rules.getText().toString().trim();
-            try{new Routes(value);}catch(Profile.Problem e){error.setText(e.getMessage());return;}
+            try{Routes.checked(value);}catch(Profile.Problem e){error.setText(e.getMessage());return;}
             panel.dialog.dismiss();
             app.update(copy->{copy.routes=value;return "Правила сохранены";});
         }),F,52);
@@ -1548,7 +1560,7 @@ abstract class Panels extends Features {
         p.item("globe","Язык · Language",app.prefs.getBoolean("en",false)?"English":"Русский",()->{
             app.prefs.edit().putBoolean("en",!app.prefs.getBoolean("en",false)).apply();recreate();
         });
-        p.item("info","О приложении","Vela 5.0.3 · Данные и лицензии",this::about);
+        p.item("info","О приложении","Vela 5.0.4 · Данные и лицензии",this::about);
         p.item("palette","Интерфейс","Тема, обои, часы и кнопки",this::stylePanel);
         p.item("ping","Тест скорости","Cloudflare · 5 MiB",this::speedMenu);
         gather(page,a.card);

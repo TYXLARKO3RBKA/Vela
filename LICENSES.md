@@ -12,6 +12,8 @@ GPL относится к собственному коду Vela. Сторонн
 | ZXing core 3.5.3 и SnakeYAML 2.5 | QR и импорт | Apache 2.0, хеши в build.sh |
 | Skija 0.145.0, JWM 0.4.25 | Окно и рисование на компьютере | Apache 2.0, хеши в pc/fetch.sh. Внутри Skia, BSD 3-Clause |
 | Eclipse Temurin 21 | Среда Java в архивах для компьютера | GPL 2.0 с Classpath Exception |
+| v2fly/domain-list-community, выпуск 20261228130419 | Списки сайтов, geosite.dat | MIT, tools/geo.py |
+| Статистика RIPE NCC, ARIN, APNIC, LACNIC, AFRINIC от 2026-12-28 | Диапазоны стран, geoip.dat | Открытые данные реестров, tools/geo.py |
 | Natural Earth | Данные карты | Общественное достояние |
 | Open-Meteo, GeoNames | Погода по запросу | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [Open-Meteo](https://open-meteo.com/), [GeoNames](https://www.geonames.org/) |
 | Manrope | Страница загрузки | SIL OFL, docs/OFL.txt |

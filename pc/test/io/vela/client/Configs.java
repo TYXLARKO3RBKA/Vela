@@ -15,6 +15,8 @@ public final class Configs {
         write("box-front-plain",Checks.front(base).toString());
         write("box-front-guard",Checks.front(Checks.setup().put("guard",true).put("rules","direct example.com\nblock 10.0.0.0/8\nvpn tcp:22")).toString());
         write("box-front-apps",Checks.front(Checks.setup().put("access",true).put("mtu",1280).put("ip",1).put("dns","tls://1.1.1.1").put("except",new JSONArray("[\"firefox\",\"Телеграм\"]")).put("apps",new JSONObject("{\"steam\":1,\"mpv\":2}"))).toString());
+        write("box-front-lists",Checks.front(Checks.setup().put("rules","direct geosite:category-ru\ndirect geoip:ru\nblock geosite:category-ads-all\ndirect geoip:private")).toString());
+        write("box-front-lists-guard",Checks.front(Checks.setup().put("guard",true).put("rules","direct geosite:category-ru\ndirect geoip:ru\nblock geosite:category-ads-all\ndirect geoip:private")).toString());
         write("box-front-only",Checks.front(Checks.setup().put("ip",2).put("only",new JSONArray("[\"chrome.exe\"]"))).toString());
         String[][] links={
             {"reality","vless://"+id+"@s1.example.org:443?type=tcp&security=reality&flow=xtls-rprx-vision&sni=www.example.org&fp=chrome&pbk="+key+"&sid=0123#a"},
@@ -26,6 +28,7 @@ public final class Configs {
             {"tuic","tuic://"+id+":secret@s6.example.org:443?sni=s6.example.org&alpn=h3&congestion_control=bbr#g"},
             {"anytls","anytls://secretsecret@s7.example.org:443?sni=s7.example.org#h"}};
         Profile first=Profile.fromVault(links[0][1],false);
+        write("xray-proxy-lists",ProxyLine.local(new Routes("direct geosite:category-ru\ndirect geoip:ru\nblock geosite:category-ads-all\ndirect geoip:private").apply(first.config,false,""),new Bridge(),new Benchmark(),"secretsecret"));
         for(String[] l:links){
             Profile p;try{p=Profile.fromVault(l[1],false);}catch(Exception e){System.out.println("SKIP "+l[0]+" "+e.getMessage());continue;}
             Bridge b=new Bridge();String kind=p.tuic==null?"xray":"box";

@@ -57,6 +57,7 @@ public final class App extends Application {
         super.onCreate();
         if(getProcessName().startsWith(getPackageName()+":core")||getProcessName().equals(getPackageName()+":crash"))return;
         Crash.watch(this);
+        Geo.source=getAssets()::open;
         prefs=getSharedPreferences("appearance",MODE_PRIVATE);
         if(prefs.contains("widgetKey"))prefs.edit().remove("widgetKey").apply();
         vault=new Vault(this);

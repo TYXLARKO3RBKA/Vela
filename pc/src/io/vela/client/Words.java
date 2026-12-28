@@ -13,9 +13,9 @@ final class Words {
     }
     private static void put(String phone,String own,String english){PC.put(phone,own);ENGLISH.put(own,english);}
     static{
-        put("Версия 5.0.3 · Android · Xray-core 26.12.22 · sing-box 1.14.11-vela.1\n\nVela работает с твоими серверами. Ключи и подписки хранятся на устройстве в зашифрованном виде. Приложение не содержит рекламы и аналитики.",
-            "Версия 5.0.3 · "+(Session.WINDOWS?"Windows":"Linux")+" · Xray-core 26.11.9 · sing-box 1.14.10\n\nVela работает с твоими серверами. Ключи и подписки хранятся на этом компьютере в зашифрованном виде. Программа не содержит рекламы и аналитики.",
-            "Version 5.0.3 · "+(Session.WINDOWS?"Windows":"Linux")+" · Xray-core 26.11.9 · sing-box 1.14.10\n\nVela works with your servers. Keys and subscriptions are stored encrypted on this computer. There are no ads and no analytics.");
+        put("Версия 5.0.4 · Android · Xray-core 26.12.22 · sing-box 1.14.11-vela.1\n\nVela работает с твоими серверами. Ключи и подписки хранятся на устройстве в зашифрованном виде. Приложение не содержит рекламы и аналитики.",
+            "Версия 5.0.4 · "+(Session.WINDOWS?"Windows":"Linux")+" · Xray-core 26.11.9 · sing-box 1.14.10\n\nVela работает с твоими серверами. Ключи и подписки хранятся на этом компьютере в зашифрованном виде. Программа не содержит рекламы и аналитики.",
+            "Version 5.0.4 · "+(Session.WINDOWS?"Windows":"Linux")+" · Xray-core 26.11.9 · sing-box 1.14.10\n\nVela works with your servers. Keys and subscriptions are stored encrypted on this computer. There are no ads and no analytics.");
         put("Лёгкий режим скрывает фон и график на главной, отключает скорость в уведомлении и освобождает закрытые вкладки. Настройки сохраняются.","Лёгкий режим скрывает фон и график на главной и освобождает закрытые вкладки. Настройки сохраняются.","Light mode hides the background and the chart on the home page and frees closed tabs. Settings are kept.");
         put("Android не предоставил идентификатор устройства","Не удалось создать код устройства","Could not create a device code");
         put("Оригинал останется на устройстве","Оригинал останется на месте","The original stays where it is");
@@ -114,11 +114,21 @@ final class Words {
         ENGLISH.put("Только прокси","Proxy only");
         ENGLISH.put("Без прав администратора. Через VPN идут программы, где указан этот прокси","No administrator rights. Programs set to this proxy use the VPN");
         ENGLISH.put("Прокси","Proxy");
+        ENGLISH.put("Пароль для прокси","Proxy password");
+        ENGLISH.put("Чужая программа не узнает адрес твоего сервера через этот прокси","Another program cannot learn the address of your server through this proxy");
+        ENGLISH.put("Не работает вместе с системным прокси","Does not work together with the system proxy");
+        ENGLISH.put("Прокси открыт для всех программ на компьютере","Any program on this computer can use the proxy");
+        ENGLISH.put("Сначала выключи системный прокси","Turn the system proxy off first");
+        ENGLISH.put("Скопировать логин и пароль","Copy the login and password");
+        ENGLISH.put("Скопировать ссылку с паролем","Copy the link with the password");
+        ENGLISH.put("Новый пароль","New password");
+        ENGLISH.put("Старый перестанет работать","The old one stops working");
+        ENGLISH.put("Пароль изменён","Password changed");
         ENGLISH.put("Скопировать адрес","Copy the address");
         ENGLISH.put("Порт","Port");
         ENGLISH.put("Включать в системе","Turn on in the system");
-        ENGLISH.put("Браузер и многие программы пойдут через Vela сами. При отключении прежняя настройка вернётся","Browsers and many programs follow it by themselves. The old setting returns when you disconnect");
-        ENGLISH.put("Программы без прокси работают напрямую и видят твой обычный IP. Прокси доступен всем программам на этом компьютере, пока VPN включён. UDP работает только через SOCKS5.","Programs without the proxy work directly and show your normal IP. Any program on this computer can use the proxy while the VPN is on. UDP works only over SOCKS5.");
+        ENGLISH.put("Браузер и многие программы пойдут через Vela сами. При отключении прежняя настройка вернётся. Пароль для прокси в этом режиме не действует","Browsers and many programs follow it by themselves. The old setting returns when you disconnect. The proxy password does not work in this mode");
+        ENGLISH.put("Программы без прокси работают напрямую и видят твой обычный IP. UDP работает только через SOCKS5.","Programs without the proxy work directly and show your normal IP. UDP works only over SOCKS5.");
         ENGLISH.put("Порт прокси","Proxy port");
         ENGLISH.put("От 1024 до 65535. Меняй, если порт занят другой программой.","From 1024 to 65535. Change it if another program uses the port.");
         ENGLISH.put("Порт от 1024 до 65535","The port must be from 1024 to 65535");

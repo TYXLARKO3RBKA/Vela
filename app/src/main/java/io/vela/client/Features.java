@@ -578,16 +578,21 @@ abstract class Features extends Ui {
     void resolver(String value){
         app.update(d->{if(!value.isEmpty())Options.dns(value);d.resolver=value;return "DNS сохранён";});
     }
-    private void zoneWarning(String rules){
+    void zoneWarning(String rules){
         Sheet s=new Sheet("Эти сайты увидят твой IP");
         s.group(rules.trim().replace('\n',' '));
         s.note("Любой сайт или приложение может обратиться к своему адресу в этой зоне и узнать твой настоящий IP, даже если VPN включён.");
         s.note("Безопаснее добавить только нужные сайты в «Правилах маршрутов».");
         if(app.guard())s.note("Прямые правила заблокированы. Проверка ниже показывает сохранённые правила без учёта этой защиты.");
         s.submit("Всё равно добавить",()->app.update(d->{
-            String value=(d.routes+"\n"+rules).trim();new Routes(value);d.routes=value;return "Правила сохранены";
+            d.routes=Routes.append(d.routes,rules);return "Правила сохранены";
         }));s.show();
     }
+    static final String[][] LISTS={
+        {"Россия","direct geosite:category-ru\ndirect geoip:ru"},{"Беларусь","direct geoip:by"},{"Казахстан","direct geoip:kz"},
+        {"Узбекистан","direct geoip:uz"},{"Турция","direct geoip:tr"},{"Иран","direct geosite:category-ir\ndirect geoip:ir"},{"Китай","direct geosite:cn\ndirect geoip:cn"}
+    };
+    static final String ADS="block geosite:category-ads-all";
     void presets(){
         Sheet s=new Sheet("Доменные зоны");
         s.note("Сайты в выбранных зонах пойдут напрямую. Их увидит провайдер. Страна определяется по окончанию домена.");

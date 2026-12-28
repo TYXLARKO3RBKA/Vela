@@ -41,6 +41,14 @@ final class Lang {
             case "Проверить и выбрать":return "Check and choose";
             case "Проверить маршрут":return "Check a route";
             case "Домен, IP или порт":return "Domain, IP or port";
+            case "Страны и списки":return "Countries and lists";
+            case "Россия и другие страны, реклама":return "Russia and other countries, ads";
+            case "Списки лежат внутри Vela, из сети ничего не загружается. Страна IP берётся из реестров и может не совпадать с местом сервера.":return "The lists are inside Vela, nothing is downloaded. The country of an IP comes from the registries and may differ from where the server stands.";
+            case "Страна напрямую":return "Country goes directly";
+            case "Реклама и трекеры":return "Ads and trackers";
+            case "Другой список":return "Another list";
+            case "Добавить по названию":return "Add by name";
+            case "Такого списка нет в Vela":return "Vela has no such list";
             case "Готовые правила":return "Ready rules";
             case "Локальная сеть, реклама и другие":return "Local network, ads and others";
             case "Строгий режим направляет обычный DNS через один DoH или DoT без запасного сервера. Порт 853 остаётся в VPN. Собственный DoH приложений и исключения действуют отдельно.":return "Strict mode sends normal DNS through one DoH or DoT server without a spare one. Port 853 stays in the VPN. DoH inside apps and exclusions work separately.";
@@ -460,7 +468,7 @@ final class Lang {
             case "Включи блокировку без VPN":return "Block connections without VPN";
             case "Если Android остановит Vela, трафик пойдёт напрямую и сайты увидят твой IP. Системная блокировка это предотвращает.":return "If Android stops Vela, traffic goes direct and sites see your IP. The system block prevents this.";
             case "При смене Wi-Fi и мобильной сети Vela заново подключится к тому же серверу без внешней проверки связи.":return "When switching between Wi-Fi and mobile data, Vela reconnects to the same server without external connectivity checks.";
-            case "Vela 5.0.3 · Данные и лицензии":return "Vela 5.0.3 · Data and licenses";
+            case "Vela 5.0.4 · Данные и лицензии":return "Vela 5.0.4 · Data and licenses";
             case "Android не разрешил запуск VPN":return "Android denied permission to start the VPN";
             case "Установка отменена":return "Installation canceled";
             case "Установка прервана. Проверь, что APK доступен и не изменился.":return "Installation stopped. Make sure the APK is still available and has not changed.";

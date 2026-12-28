@@ -17,6 +17,7 @@ public class CoreService extends Service {
     private CoreController core;
     @Override public void onCreate(){
         super.onCreate();
+        Geo.source=getAssets()::open;
         go.Seq.setContext(getApplication());
         Libv2ray.initCoreEnv(getFilesDir().getAbsolutePath(),"");
         core=Libv2ray.newCoreController(new CoreCallbackHandler(){
@@ -33,6 +34,7 @@ public class CoreService extends Service {
             in.enforceInterface(TOKEN);
             try{
                 String config=in.readString(),site=in.readString(),result="";
+                if(what==START||what==LOCAL_PROXY||what==PROBE)lists(config);
                 switch(what){
                     case LOCAL_PROXY:
                         if(!(CoreService.this instanceof Proxy||CoreService.this instanceof Helper))throw new IllegalStateException();
@@ -60,6 +62,10 @@ public class CoreService extends Service {
             return true;
         }
     };
+    private void lists(String config)throws Exception{
+        if(config==null)return;
+        Geo.unpack(getFilesDir(),config,getPackageManager().getPackageInfo(getPackageName(),0).lastUpdateTime);
+    }
     public IBinder onBind(Intent intent){return binder;}
     @Override public void onDestroy(){
         try{core.stopLoop();}catch(Exception ignored){}

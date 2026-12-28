@@ -47,14 +47,26 @@ final class Host {
         s.item("globe","Только прокси","Без прав администратора. Через VPN идут программы, где указан этот прокси",ui.a.primary,tun?null:"check",()->{if(off(app))app.prefs.edit().putInt(MODE,1).apply();again(ui,()->mode(ui));});
         if(!tun){
             s.group("Прокси");
-            s.item("copy","Скопировать адрес","SOCKS5 и HTTP · 127.0.0.1:"+ProxyLine.port(app),()->{android.content.ClipboardManager.write.accept("127.0.0.1:"+ProxyLine.port(app));app.message("Скопировано");});
+            s.item("copy","Скопировать адрес","SOCKS5 и HTTP · 127.0.0.1:"+ProxyLine.port(app),()->{copy("127.0.0.1:"+ProxyLine.port(app));app.message("Скопировано");});
+            boolean auth=ProxyLine.guarded(app);
+            if(auth){
+                s.item("copy","Скопировать логин и пароль",ProxyLine.USER+" · ••••••••",()->{copy(ProxyLine.USER+":"+ProxyLine.password(app));app.message("Скопировано");});
+                s.item("copy","Скопировать ссылку с паролем","socks5h://"+ProxyLine.USER+":…@127.0.0.1:"+ProxyLine.port(app),()->{copy("socks5h://"+ProxyLine.USER+":"+ProxyLine.password(app)+"@127.0.0.1:"+ProxyLine.port(app));app.message("Скопировано");});
+                s.item("refresh","Новый пароль","Старый перестанет работать",()->{if(off(app)){app.prefs.edit().putString(ProxyLine.PASS,ProxyLine.fresh()).commit();app.message("Пароль изменён");}mode(ui);});
+            }
+            s.item("shield","Пароль для прокси",auth?"Чужая программа не узнает адрес твоего сервера через этот прокси":app.prefs.getBoolean(SYSTEM,false)?"Не работает вместе с системным прокси":"Прокси открыт для всех программ на компьютере",ui.a.primary,auth?"check":null,()->{
+                if(app.prefs.getBoolean(SYSTEM,false))app.message("Сначала выключи системный прокси");
+                else if(off(app))app.prefs.edit().putBoolean(ProxyLine.AUTH,!auth).apply();
+                mode(ui);
+            });
             s.item("edit","Порт",String.valueOf(ProxyLine.port(app)),()->port(ui));
             boolean on=app.prefs.getBoolean(SYSTEM,false);
-            s.item("gear","Включать в системе","Браузер и многие программы пойдут через Vela сами. При отключении прежняя настройка вернётся",ui.a.primary,on?"check":null,()->{if(off(app))app.prefs.edit().putBoolean(SYSTEM,!on).apply();mode(ui);});
-            s.note("Программы без прокси работают напрямую и видят твой обычный IP. Прокси доступен всем программам на этом компьютере, пока VPN включён. UDP работает только через SOCKS5.");
+            s.item("gear","Включать в системе","Браузер и многие программы пойдут через Vela сами. При отключении прежняя настройка вернётся. Пароль для прокси в этом режиме не действует",ui.a.primary,on?"check":null,()->{if(off(app))app.prefs.edit().putBoolean(SYSTEM,!on).apply();mode(ui);});
+            s.note("Программы без прокси работают напрямую и видят твой обычный IP. UDP работает только через SOCKS5.");
         }
         s.show();
     }
+    private static void copy(String s){android.content.ClipboardManager.write.accept(s);}
     private static void again(Ui ui,Runnable next){((Main)ui).refreshPrivacyUi();next.run();}
     private static void port(Ui ui){
         App app=ui.app;Ui.Sheet s=ui.new Sheet("Порт прокси");
@@ -92,4 +104,5 @@ final class Host {
         }
         s.show();
     }
+    static void focus(android.view.View v,Art a){}
 }

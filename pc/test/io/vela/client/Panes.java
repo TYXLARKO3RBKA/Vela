@@ -10,7 +10,7 @@ public final class Panes {
         Shots.out=Path.of(a[0]);Files.createDirectories(Shots.out);
         Shots.scale=1;Shots.boot(new File(a[1]));Shots.window();Tour.servers();
         Main m=Desk.main;Map<String,Runnable> all=new LinkedHashMap<>();
-        all.put("pc-mode",()->Host.mode(m));all.put("pc-start",()->Host.start(m));all.put("guard",m::guardPanel);
+        all.put("pc-mode",()->Host.mode(m));all.put("pc-proxy",()->{m.app.prefs.edit().putInt(Host.MODE,1).commit();Host.mode(m);m.app.prefs.edit().putInt(Host.MODE,0).commit();});all.put("lists",m::lists);all.put("pc-start",()->Host.start(m));all.put("guard",m::guardPanel);
         all.put("mode",m::modePanel);all.put("scene",m::scenePanel);all.put("paper",m::paperPanel);all.put("glass",m::glassPanel);all.put("effects",m::effectsPanel);
         all.put("color",m::colorPanel);all.put("snow",m::snowPanel);all.put("icon",m::iconPanel);all.put("motion",m::motionPanel);all.put("style",m::stylePanel);
         all.put("looks",m::looksPanel);all.put("chart",m::chartSettings);all.put("feeds",m::feeds);all.put("about",m::about);all.put("nick",m::editNick);

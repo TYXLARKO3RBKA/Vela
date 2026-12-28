@@ -15,4 +15,11 @@ final class Host {
     static boolean locked(App app){return app.lockdown;}
     static void settings(Ui ui,Ui.Sheet page){}
     static void guard(Ui ui){}
+    /** Shows where a TV remote or a keyboard is. A touch never moves this focus. */
+    static void focus(android.view.View v,Art a){
+        android.graphics.drawable.GradientDrawable line=new android.graphics.drawable.GradientDrawable();
+        line.setColor(0);line.setCornerRadius(a.dp(18));line.setStroke(Math.round(a.dp(3)),a.primary);
+        android.graphics.drawable.StateListDrawable s=new android.graphics.drawable.StateListDrawable();
+        s.addState(new int[]{android.R.attr.state_focused},line);v.setForeground(s);
+    }
 }
