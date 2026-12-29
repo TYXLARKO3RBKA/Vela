@@ -13,11 +13,21 @@ import java.util.*;
 public final class Main extends Design {
     private static final int VPN_REQUEST=67,NOTIFY=68;
     private LinearLayout body,rows,topBar;
+    /** The wide home screen of a computer. Always null on a phone. */
+    private Object deck;
+    private boolean usual;
+    private boolean decked(){return Host.PC&&!arranging&&!usual&&Host.deck(this);}
+    /** The menu and the bar are a part of the wide screen, so the usual ones hide there. */
+    private void frame(){
+        if(arranging){scroll.setFillViewport(false);return;}
+        boolean own=tab==0&&(minimal()||decked());bars(!own);scroll.setFillViewport(own);
+    }
     private ScrollView scroll;
     private TextView freshness;
     private Welcome welcome;
-    private Mate mate;
-    private Power power,refreshKey,pingKey,floating;
+    Mate mate;
+    Power power;
+    private Power refreshKey,pingKey,floating;
     private LinearLayout serverPage,settingsPage,nav;
     private final String[] tabs={"Подключение","Серверы","Настройки"};
     private final String[] signs={"power","server","gear"};
@@ -107,7 +117,7 @@ public final class Main extends Design {
     }
     void syncClip(){
         syncSnow();syncBack();
-        app.showingTraffic=resumed&&!sealed&&(tab==0&&(element("stats")||element("graph"))||back!=null&&back.traffic());
+        app.showingTraffic=resumed&&!sealed&&(tab==0&&(deck!=null||element("stats")||element("graph"))||back!=null&&back.traffic());
         scheduleClock();
         if(mate!=null)mate.allowMotion(resumed&&!sealed&&tab==0&&focused&&!saving);
         if(welcome==null)return;
@@ -187,14 +197,12 @@ public final class Main extends Design {
         if(arranging&&next!=0)stopArranging(false);
         int old=tab;offsets[old]=scroll.getScrollY();tab=next;
         halt();scroll.setTranslationX(0);
-        boolean side=old!=next&&!app.lite()&&!minimal()&&resumed&&Effects.choice(app.prefs,Effects.PAGES)==0&&android.animation.ValueAnimator.areAnimatorsEnabled()
+        boolean side=old!=next&&!(Host.PC&&(old==0||next==0)&&decked())&&!app.lite()&&!minimal()&&resumed&&Effects.choice(app.prefs,Effects.PAGES)==0&&android.animation.ValueAnimator.areAnimatorsEnabled()
             &&ghost.take(scroll.getChildAt(0),scroll.getWidth(),scroll.getHeight(),scroll.getScrollY());
         if(tab==2&&settingsPage.getChildCount()==0)settingsPage(settingsPage);
         if(tab==1&&rendered!=null)ensureServers();
         if(tab==0&&rendered!=null)tick();
-        boolean focus=minimal()&&tab==0;
-        bars(!focus);if(dock!=null)dock.choose(tab);
-        scroll.setFillViewport(focus);
+        frame();if(dock!=null)dock.choose(tab);
         LinearLayout content=tab==0?body:tab==1?serverPage:settingsPage;
         scroll.removeAllViews();scroll.addView(content,F,W);drawNav();changedStyle();syncClip();
         if(old==1&&next!=1&&(!slices.isEmpty()||app.lite()))resetServers();
@@ -276,6 +284,8 @@ public final class Main extends Design {
         if(tab!=0)page(0);
         Map<String,Board.Spot> saved=layout();
         if(saved!=null){startArranging(saved);return;}
+        // The editor works with the blocks of the usual screen, so that one has to be laid out first.
+        if(decked()){usual=true;redraw();body.postDelayed(()->{if(!arranging&&tab==0&&!isDestroyed())startArranging(measured());usual=false;},120);return;}
         // The first time the blocks start from where they stand now.
         scroll.post(()->{if(!arranging&&tab==0&&!isDestroyed())startArranging(measured());});
     }
@@ -300,7 +310,8 @@ public final class Main extends Design {
         draft=Board.read(Board.write(from));if(draft==null)return;
         arranging=true;chosen="power";shapeDraft=app.prefs.getInt(shapeKey(),0);bars(false);
         buildTools();redraw();
-        app.message("Двигай блоки пальцем. Кружок в углу растягивает блок в ширину и в высоту.");
+        if(Host.PC&&Host.deck(this))app.message("Это расположение для узкого окна. В широком окне работает панель");
+        else app.message("Двигай блоки пальцем. Кружок в углу растягивает блок в ширину и в высоту.");
     }
     private void stopArranging(boolean save){
         if(!arranging)return;
@@ -480,7 +491,7 @@ public final class Main extends Design {
     private final Map<String,TextView> tileDelays=new HashMap<>();
     private String tileChosen;
     /** The usual card, or a real list of servers when the block is high enough. */
-    private FrameLayout listBox(View usual){
+    FrameLayout listBox(View usual){
         tileDelays.clear();
         FrameLayout box=new FrameLayout(this){
             int built=-1;
@@ -525,7 +536,7 @@ public final class Main extends Design {
             if(narrow){fill(words,delay);add(one,words,0,W,1);}
             else{fill(words,label(e.p.protocol,12.5f,a.muted,false));add(one,words,0,W,1);space(one,6);add(one,delay,W,W);}
             tileDelays.put(e.id,delay);
-            action(one,(chosen?tr("Выбран")+" · ":"")+e.name(),()->select(e));add(list,cell,F,SERVER_ROW-1);
+            action(one,(chosen?tr("Выбран")+" · ":"")+e.name(),()->select(e));if(Host.PC)one.setOnLongClickListener(v->{serverMenu(e);return true;});add(list,cell,F,SERVER_ROW-1);
         }
         spring(list);
         LinearLayout all=row();all.setGravity(CENTER);all.setBackground(a.ripple(Color.TRANSPARENT,18));
@@ -678,7 +689,8 @@ public final class Main extends Design {
         // A tile shows the state itself, so it needs less height and no title below.
         add(body,line,F,power.flat()?(compact?124:136):simple()?(compact?215:285):(compact?174:211));
     }
-    private TextView title,subtitle,valuePing,rx,tx,hint,checkAll,quick;
+    TextView title,hint;
+    private TextView subtitle,valuePing,rx,tx,checkAll,quick;
     private LinearLayout serverChip;
     private boolean entered;
     private Vault.Data rendered;
@@ -687,7 +699,7 @@ public final class Main extends Design {
     private final Map<String,TextView> delays=new HashMap<>();
     private final Set<String> collapsed=new HashSet<>();
     private final Runnable observer=this::display;
-    private LinearLayout news;
+    LinearLayout news;
     private String newsKey="";
     private int newsPhase;
     private final Runnable newsObserver=()->{
@@ -695,7 +707,7 @@ public final class Main extends Design {
         if(newsPhase!=app.updates.phase){newsPhase=app.updates.phase;invalidateSettings();}
     };
     /** One card on the home screen: a question, a new version or the state of its download. */
-    private void news(){
+    void news(){
         if(news==null)return;
         Updates u=app.updates;Ota.Release r=u.release;
         if(u.phase==Updates.CHECKING&&r!=null)return; // The daily check must not make the card blink.
@@ -734,7 +746,7 @@ public final class Main extends Design {
     long clockDelay(){
         if(!resumed||sealed||tab!=0||rendered==null)return 0;
         if(app.started!=0)return 1000;
-        return element("landscape")?60000-System.currentTimeMillis()%60000:0;
+        return deck!=null||element("landscape")?60000-System.currentTimeMillis()%60000:0;
     }
     private void scheduleClock(){
         app.ui.removeCallbacks(clock);
@@ -765,7 +777,8 @@ public final class Main extends Design {
         });
         LinearLayout page=new LinearLayout(this) {
             @Override protected void onMeasure(int ws,int hs){
-                super.onMeasure(MeasureSpec.makeMeasureSpec(Math.min(d(590),MeasureSpec.getSize(ws)),MeasureSpec.EXACTLY),hs);
+                if(Host.PC&&deck!=null){body.forceLayout();Host.resized(deck);}
+                super.onMeasure(MeasureSpec.makeMeasureSpec(Math.min(d(Host.PC&&tab==0&&deck!=null?1240:590),MeasureSpec.getSize(ws)),MeasureSpec.EXACTLY),hs);
             }
         };
         page.setOrientation(LinearLayout.VERTICAL);
@@ -815,7 +828,7 @@ public final class Main extends Design {
         banner.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         tools=col();tools.setBackground(a.round(a.card,28));tools.setVisibility(View.GONE);add(page,tools,F,W);
         fx=new Effects(a);shell.addView(fx,F,F);
-        FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(F,W,Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+        FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(Host.PC?W:F,W,Gravity.TOP|Gravity.CENTER_HORIZONTAL);
         bp.setMargins(d(14),d(10),d(14),0);if(Host.PC)banner.setMaxWidth(d(560));root.addView(banner,bp);action(banner,"Закрыть уведомление",this::closeBanner);
         tab=b==null?0:Math.min(2,Math.max(0,b.getInt("tab",0)));page(tab);
         protectWindows(getWindow());
@@ -939,7 +952,7 @@ public final class Main extends Design {
         if(app.alwaysOn){guardPanel();return;}
         if(app.state!=App.STOPPING)startService(new Intent(this,Tunnel.class).setAction(Tunnel.STOP));
     }
-    private void primaryAction(){
+    void primaryAction(){
         if(app.locked){app.load();app.changed();return;}
         // Loading a subscription through the VPN must not delay a disconnect.
         if(app.busy&&app.state==App.OFF)return;
@@ -947,7 +960,7 @@ public final class Main extends Design {
         if(app.state==App.PAUSED&&app.tunnel!=null){app.tunnel.resume();return;}
         if(app.state==App.OFF)connect(true);else stop();
     }
-    private void select(Vault.Entry e){
+    void select(Vault.Entry e){
         if(app.busy)return;
         if(e.p.blocked||e.id.equals(app.data.selected)){serverMenu(e);return;}
         if(app.state==App.OFF){
@@ -970,7 +983,7 @@ public final class Main extends Design {
             if(t==null||!t.switchTo(e.id))app.message("Подожди завершения подключения");
         });p.show();
     }
-    private void measureAll(){
+    void measureAll(){
         if(!app.tasks.isEmpty()){
             app.cancelPings();app.changed();return;
         }
@@ -1028,6 +1041,7 @@ public final class Main extends Design {
         pingKey.show(pending?App.STARTING:App.OFF,tr(pending?"Остановить проверку":"Проверить пинг"),!app.busy&&app.state!=App.VERIFY);
         if(tab==1)ensureServers();
         news();if(resumed&&!sealed)app.updates.auto();
+        if(whenOff!=null&&app.state==App.OFF&&!app.busy){Runnable job=whenOff;whenOff=null;app.ui.post(()->{if(!isDestroyed()&&!sealed&&app.state==App.OFF)job.run();});}
         tick();scheduleClock();
     }
     private void ensureServers(){
@@ -1077,6 +1091,7 @@ public final class Main extends Design {
     private boolean renderedEnglish;
     private void tick(){
         if(rendered==null||tab!=0||sealed)return;
+        listenChain();
         if(graph!=null&&!arranging)graph.sample();
         if(resumed&&welcome!=null&&app.prefs.getInt("scene",0)==Daylight.CYCLE){
             app.weather.refresh(app);
@@ -1094,6 +1109,7 @@ public final class Main extends Design {
         if(!sub.contentEquals(subtitle.getText()))subtitle.setText(tr(sub));
         if(power!=null)power.caption(title.getText().toString(),tr(running?app.elapsed()+"  ·  "+name:sub));
         if(!tileDelays.isEmpty())tileDelays();
+        if(Host.PC&&deck!=null)Host.tick(deck);
         if(freshness!=null){
             boolean show=app.checkedAt>=0&&(app.state==App.ON||app.state==App.UNREACHABLE);
             boolean local=app.state==App.ON&&!show&&app.privateMode();
@@ -1125,6 +1141,31 @@ public final class Main extends Design {
             renderedEnglish=english;
         }
     }
+    // ---- A chain that does not answer --------------------------------------------
+    private boolean chainSilent;private Runnable whenOff;
+    boolean chained(){Vault.Entry e=app.data.current();return e!=null&&!app.data.hop.isEmpty()&&Chain.problem(app.data,e.p)==null;}
+    private void listenChain(){
+        boolean before=chainSilent;
+        if(app.state!=App.ON||!chained())chainSilent=false;
+        else{Boolean now=Chain.silent(app.flow.lately(SystemClock.elapsedRealtime(),Chain.WINDOW));if(now!=null)chainSilent=now;}
+        if(before!=chainSilent)updateHero();
+    }
+    void chainHelp(){
+        Vault.Entry exit=app.data.current(),in=app.data.entries.get(app.data.hop);if(exit==null||in==null)return;
+        Sheet s=new Sheet("Цепочка не отвечает");protectSecret(s.dialog.getWindow());
+        s.item("server",tr("Вход")+" · "+split(in)[1],null,a.primary,null,null);s.item("globe",tr("Выход")+" · "+split(exit)[1],null,a.primary,null,null);
+        s.note("Vela отправляет данные, но ответа почти нет. Чаще всего не работает входной сервер.");
+        s.item("close","Выключить цепочку","Останется только выходной сервер. Он увидит твой IP",()->changeChain(()->app.update(d->{d.hop="";return "Цепочка выключена";},this::connect)));
+        s.item("refresh","Сменить входной сервер","Потом включи VPN снова",()->changeChain(this::chainPanel));
+        s.note("Для этого VPN ненадолго отключится, и трафик пойдёт напрямую.");s.show();
+    }
+    /** The profile can be changed only without a session, so the job waits for its end. */
+    private void changeChain(Runnable job){
+        if(app.state==App.OFF){job.run();return;}
+        if(app.tunnel!=null)app.tunnel.refreshPolicy();
+        if(app.alwaysOn){guardPanel();return;}
+        whenOff=job;stop();
+    }
     private void updateHero(){
         int state=app.state;react(state);
         boolean off=state==App.OFF, online=state==App.ON, failed=state==App.UNREACHABLE;
@@ -1150,18 +1191,22 @@ public final class Main extends Design {
         if(msg.isEmpty()&&app.data.current()!=null&&app.data.current().p.plain)msg="VLESS · Канал до сервера не зашифрован";
         if(choose)msg=app.data.hasUsable()?"Выбери сервер в списке. Vela не будет подключаться без твоего выбора.":
                 "У сохранённых профилей нет защиты канала. Обнови подписку или добавь защищённый сервер.";
+        boolean chain=chained()&&(failed||chainSilent);
+        if(chain)msg="Цепочка серверов не отвечает. Нажми, чтобы исправить.";
         hint.setTextColor(choose?a.muted:a.bad);
         hint.setVisibility(msg.isEmpty()?View.GONE:View.VISIBLE);hint.setText(tr(msg));
-        action(hint,null,()->{if(choose){primaryAction();return;}if(app.state==App.PAUSED)pausePanel();else if(app.state==App.HOLD||app.state==App.UNREACHABLE)diagnostics();else connectionHelp();});
+        action(hint,null,()->{if(choose){primaryAction();return;}if(chain){chainHelp();return;}if(app.state==App.PAUSED)pausePanel();else if(app.state==App.HOLD||app.state==App.UNREACHABLE)diagnostics();else connectionHelp();});
     }
     private void buildPage(){
         graph=null;news=null;newsKey="";board=null;blocks.clear();
         body.removeAllViews();resetServers();valuePing=freshness=rx=tx=null;renderedRx=renderedTx=-1;
         boolean compact=getResources().getConfiguration().screenHeightDp<710;
-        mate=element("mate")||arranging&&!app.lite()&&!minimal()?new Mate(a):null;
+        if(Host.PC){deck=null;pad(body,16,4,16,24+(floats()?76:0));frame();}
+        boolean wide=decked();
+        mate=wide?app.lite()?null:new Mate(a):element("mate")||arranging&&!app.lite()&&!minimal()?new Mate(a):null;
         if(mate!=null){action(mate,Mate.words(mate.mood()),mate::pet);mate.setOnLongClickListener(v->{matePanel();return true;});mate.show(app.state);}
         if(welcome!=null)welcome.play(false);
-        welcome=element("landscape")||arranging&&!app.lite()&&!minimal()?new Welcome(a):null;
+        welcome=!wide&&element("landscape")||arranging&&!app.lite()&&!minimal()?new Welcome(a):null;
         syncClip();
         if(welcome!=null){
             action(welcome,null,()->{if(app.prefs.getBoolean("home.hideName",false))homeEditor(0);else editNick();});
@@ -1169,6 +1214,11 @@ public final class Main extends Design {
             welcome.setOnLongClickListener(view->{homeEditor(0);return true;});
         }
         body.setGravity(minimal()?CENTER:Gravity.TOP);
+        if(wide){
+            refreshKey=new Power(a,"refresh");pingKey=new Power(a,"ping");power=new Power(a);
+            action(power,null,this::primaryAction);power.editBadge(()->homeEditor(2));
+            deck=Host.deck(this,body);syncClip();return;
+        }
         // Without servers the page shows how to add one, so the usual order stays.
         if(layout()!=null&&!app.locked&&!app.data.entries.isEmpty()){buildBoard(compact);return;}
         if(arranging){arranging=false;draft=null;tools.setVisibility(View.GONE);bars(true);}
@@ -1218,14 +1268,14 @@ public final class Main extends Design {
         fill(body,shortcutCard());
         if(app.data.current()!=null)speedGraph();
     }
-    private TextView stateTitle(){
+    TextView stateTitle(){
         TextView t=label("",26,a.ink,true);
         t.setTypeface(Fonts.bold(900));
         t.setGravity(CENTER);t.setLetterSpacing(-.032f);fit(t,17,26);
         t.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         blocks.put("status",t);return t;
     }
-    private LinearLayout chip(){
+    LinearLayout chip(){
         serverChip=row();serverChip.setBackground(a.ripple(a.soft,28));pad(serverChip,16,0,13,0);
         subtitle=label("",14,a.primary,true);subtitle.setGravity(CENTER);
         subtitle.setMaxWidth(d(Math.min(340,Math.max(145,getResources().getConfiguration().screenWidthDp-116))));
@@ -1261,7 +1311,7 @@ public final class Main extends Design {
         TextView change=label("Сменить сервер",15,a.primary,true);change.setGravity(CENTER);
         change.setBackground(a.ripple(a.card,26));action(change,null,()->page(1));blocks.put("list",change);return change;
     }
-    private LinearLayout shortcutCard(){
+    LinearLayout shortcutCard(){
         Vault.Entry selected=app.data.current();
         LinearLayout shortcut=row();shortcut.setBackground(a.ripple(a.card,23));pad(shortcut,16,13,16,13);
         View icon=a.icon("server",a.primary,22);icon.setBackground(a.round(a.tint,22));add(shortcut,icon,44,44);space(shortcut,12);
@@ -1279,11 +1329,11 @@ public final class Main extends Design {
         body.addView(graph,place);action(graph,"Тест скорости",this::speedMenu);blocks.put("graph",graph);
     }
     // Errors keep their colour on wallpaper because they get a card of their own.
-    private void noteBox(){
+    void noteBox(){
         pad(hint,15,12,15,papered()?12:4);
         if(papered())hint.setBackground(a.round(a.card,20));
     }
-    private boolean papered(){return Backdrop.on(app);}
+    boolean papered(){return Backdrop.on(app);}
     private void resetServers(){
         serverPage.removeCallbacks(fillViewport);serverPage.removeAllViews();slices.clear();delays.clear();quick=checkAll=null;rows=null;
     }
@@ -1499,7 +1549,7 @@ public final class Main extends Design {
             action(delay,null,()->checkOne(e));
         }
         add(container,circle("more","Действия · "+e.name(),a.muted,Color.TRANSPARENT,()->serverMenu(e)),43,48);
-        action(container,(e.p.blocked?"Заблокирован · ":selected?"Выбран · ":"")+e.name()+", "+e.p.protocol,()->select(e));
+        action(container,(e.p.blocked?"Заблокирован · ":selected?"Выбран · ":"")+e.name()+", "+e.p.protocol,()->select(e));if(Host.PC)container.setOnLongClickListener(v->{serverMenu(e);return true;});
         fill(list,container);
         if(a.glass==null)space(list,8);else{Space gap=new Space(this);list.addView(gap,new LinearLayout.LayoutParams(F,place==0||(place&2)!=0?d(8):Math.max(1,d(2.5f))));}
     }

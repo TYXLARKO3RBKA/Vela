@@ -25,7 +25,7 @@ import java.util.function.Consumer;
 
 /** The program around the interface: the window, its life, the keyboard, the tray and the start of sessions. */
 public final class Desk {
-    static final String VERSION="5.1.0";static final int CODE=51;
+    static final String VERSION="5.2.0";static final int CODE=52;
     static App app;static Main main;
     private static io.github.humbleui.jwm.Window window;
     private static final Map<Class<?>,Service> SERVICES=new HashMap<>();
@@ -106,11 +106,11 @@ public final class Desk {
         core(Thread.currentThread());
         SharedPreferences p=place();
         var work=io.github.humbleui.jwm.App.getPrimaryScreen().getWorkArea();
-        int w=Math.min(p.getInt("w",Math.round(440*scale)),work.getWidth()),h=Math.min(p.getInt("h",Math.round(880*scale)),work.getHeight()-Math.round(40*scale));
+        int w=Math.min(p.getInt("w",Math.round(1120*scale)),work.getWidth()),h=Math.min(p.getInt("h",Math.round(740*scale)),work.getHeight()-Math.round(40*scale));
         window.setContentSize(w,h);
         int x=p.getInt("x",work.getLeft()+(work.getWidth()-w)/2),y=p.getInt("y",work.getTop()+Math.max(0,(work.getHeight()-h)/2));
         window.setWindowPosition(Math.max(work.getLeft()-w/2,Math.min(x,work.getRight()-w/2)),Math.max(work.getTop(),Math.min(y,work.getBottom()-80)));
-        size(w,h);built=(Resources.CONFIG.screenWidthDp<360?1:0)|(Resources.CONFIG.screenHeightDp<710?2:0);icon();
+        size(w,h);built=form();icon();
         Tray.start();listen();
         boolean hidden=pending.length>0&&pending[0].matches("--(hidden|on|toggle)");
         open();if(!hidden)show();
@@ -225,6 +225,7 @@ public final class Desk {
         }else if(e instanceof EventMouseButton){
             EventMouseButton m=(EventMouseButton)e;
             if(m.getButton()==MouseButton.PRIMARY)android.view.Window.pointer(m.isPressed()?MotionEvent.ACTION_DOWN:MotionEvent.ACTION_UP,m.getX(),m.getY());
+            else if(m.getButton()==MouseButton.SECONDARY&&m.isPressed())android.view.Window.menu(m.getX(),m.getY());
             else if(m.getButton()==MouseButton.BACK&&m.isPressed())escape();
         }else if(e instanceof EventMouseScroll){EventMouseScroll m=(EventMouseScroll)e;android.view.Window.scroll(m.getX(),m.getY(),m.getDeltaX(),m.getDeltaY());}
         else if(e instanceof EventTextInput)text(((EventTextInput)e).getText());
@@ -232,10 +233,11 @@ public final class Desk {
         else if(e instanceof EventKey&&((EventKey)e).isPressed())press((EventKey)e);
     }
     private static Runnable late;private static int built=-1;
+    private static int form(){var c=Resources.CONFIG;return (c.screenWidthDp<360?1:0)|(c.screenHeightDp<710?2:0)|(Deck.room()?Deck.low()?12:4:0);}
     /** Sizes in the interface are taken when it is built, so a new width builds it again, but only once. */
     private static void resized(){
         Handler h=new Handler(Looper.getMainLooper());if(late!=null)h.removeCallbacks(late);
-        var c=Resources.CONFIG;int now=(c.screenWidthDp<360?1:0)|(c.screenHeightDp<710?2:0);
+        int now=form();
         if(built<0)built=now;if(now==built)return;
         late=()->{if(Dialog.of(android.view.Window.top())!=null){h.postDelayed(late,700);return;}built=now;recreate();};h.postDelayed(late,350);
     }

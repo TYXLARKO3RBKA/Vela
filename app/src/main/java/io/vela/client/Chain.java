@@ -36,6 +36,17 @@ final class Chain {
         if(same(in.p,exit))return "Вход и выход цепочки совпадают. Выбери разные серверы";
         return fits(exit)?null:"Этот сервер не работает в цепочке. Нужен VLESS, VMess или Trojan с TLS или REALITY";
     }
+    static final long WINDOW=30000;
+    /**
+     * Judges only by the counters of the tunnel and sends nothing, so strict privacy stays strict.
+     * @param lately received and sent bytes, see {@link Flow#lately}
+     * @return true: questions go out and no answers come; false: it answers; null: too little traffic to tell
+     */
+    static Boolean silent(long[] lately){
+        // A large upload also receives little, but a dead chain cannot take one.
+        if(lately==null||lately[1]<1500||lately[1]>400000)return null;
+        return lately[0]*2<lately[1];
+    }
     static String build(String exit,Profile entry)throws Exception{
         JSONObject root=new JSONObject(exit);
         need(fits(entry),HINT);

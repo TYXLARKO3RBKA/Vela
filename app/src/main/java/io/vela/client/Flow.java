@@ -15,6 +15,12 @@ final class Flow {
         if(count==KEEP){for(long[] a:new long[][]{at,rx,tx})System.arraycopy(a,1,a,0,KEEP-1);count--;}
         at[count]=now;rx[count]=down;tx[count++]=up;
     }
+    /** What came and went during the last {@code window} ms, or null while the readings cover less than half of it. */
+    synchronized long[] lately(long now,long window){
+        int k=count-1;if(k<1||now-at[k]>4000)return null;
+        int first=k;while(first>0&&at[first-1]>=now-window)first--;
+        return at[k]-at[first]<window/2?null:new long[]{rx[k]-rx[first],tx[k]-tx[first]};
+    }
     /** One value for every second up to now. A reading covers all the time since the one before it. */
     synchronized void fill(long[][] out,long now){
         for(long[] line:out)Arrays.fill(line,0);

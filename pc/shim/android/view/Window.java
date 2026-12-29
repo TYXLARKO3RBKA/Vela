@@ -138,6 +138,11 @@ public class Window {
         if(w.filter==null||!w.filter.test(e))w.decor.dispatchTouchEvent(e);
         if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)pressed=null;
     }
+    /** The right button does what a long press does on a phone, but at once. */
+    public static void menu(float x,float y){
+        Window w=top();if(w==null||pressed!=null)return;
+        tip=null;for(View v:w.at(x,y))if(v.isLongClickable()&&v.isEnabled()){v.performLongClick();return;}
+    }
     /** Only the empty frame around a sheet was hit. */
     private boolean free(List<View> hit){for(View v:hit)if(v!=decor&&v!=decor.content&&!(v.getParent()==decor.content))return false;return true;}
     public List<View> at(float x,float y){List<View> out=new ArrayList<>();float a=x-decor.getLeft(),b=y-decor.getTop();if(a>=0&&b>=0&&a<decor.getWidth()&&b<decor.getHeight())decor.under(a,b,out);return out;}

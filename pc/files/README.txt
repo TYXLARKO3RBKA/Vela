@@ -1,4 +1,4 @@
-Vela 5.1.0 для Linux и Windows (x64)
+Vela 5.2.0 для Linux и Windows (x64)
 
 Запуск в Linux
 1. Распакуй архив в постоянную папку, например ~/Vela.

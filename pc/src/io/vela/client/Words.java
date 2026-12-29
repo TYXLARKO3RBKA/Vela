@@ -13,9 +13,9 @@ final class Words {
     }
     private static void put(String phone,String own,String english){PC.put(phone,own);ENGLISH.put(own,english);}
     static{
-        put("Версия 5.1.0 · Android · Xray-core 26.12.22 · sing-box 1.14.11-vela.1\n\nVela работает с твоими серверами. Ключи и подписки хранятся на устройстве в зашифрованном виде. Приложение не содержит рекламы и аналитики.",
-            "Версия 5.1.0 · "+(Session.WINDOWS?"Windows":"Linux")+" · Xray-core 26.11.9 · sing-box 1.14.10\n\nVela работает с твоими серверами. Ключи и подписки хранятся на этом компьютере в зашифрованном виде. Программа не содержит рекламы и аналитики.",
-            "Version 5.1.0 · "+(Session.WINDOWS?"Windows":"Linux")+" · Xray-core 26.11.9 · sing-box 1.14.10\n\nVela works with your servers. Keys and subscriptions are stored encrypted on this computer. There are no ads and no analytics.");
+        put("Версия 5.2.0 · Android · Xray-core 26.12.22 · sing-box 1.14.11-vela.1\n\nVela работает с твоими серверами. Ключи и подписки хранятся на устройстве в зашифрованном виде. Приложение не содержит рекламы и аналитики.",
+            "Версия 5.2.0 · "+(Session.WINDOWS?"Windows":"Linux")+" · Xray-core 26.11.9 · sing-box 1.14.10\n\nVela работает с твоими серверами. Ключи и подписки хранятся на этом компьютере в зашифрованном виде. Программа не содержит рекламы и аналитики.",
+            "Version 5.2.0 · "+(Session.WINDOWS?"Windows":"Linux")+" · Xray-core 26.11.9 · sing-box 1.14.10\n\nVela works with your servers. Keys and subscriptions are stored encrypted on this computer. There are no ads and no analytics.");
         put("Лёгкий режим скрывает фон и график на главной, отключает скорость в уведомлении и освобождает закрытые вкладки. Настройки сохраняются.","Лёгкий режим скрывает фон и график на главной и освобождает закрытые вкладки. Настройки сохраняются.","Light mode hides the background and the chart on the home page and frees closed tabs. Settings are kept.");
         put("Android не предоставил идентификатор устройства","Не удалось создать код устройства","Could not create a device code");
         put("Оригинал останется на устройстве","Оригинал останется на месте","The original stays where it is");
@@ -161,5 +161,16 @@ final class Words {
         ENGLISH.put("Не получены права администратора. Подтверди запрос пароля или включи режим прокси","No administrator rights. Confirm the password request or use proxy mode");
         ENGLISH.put("Не удалось вернуть настройки прокси. Проверь их в системе","Could not restore the proxy settings. Check them in the system");
         ENGLISH.put("Не удалось открыть выбор файла","Could not open the file dialog");
+        ENGLISH.put("Панель в широком окне","Panel in a wide window");
+        ENGLISH.put("Часы, серверы и скорость на одном экране","The clock, servers and speed on one screen");
+        ENGLISH.put("Это расположение для узкого окна. В широком окне работает панель","This layout is for a narrow window. A wide window shows the panel");
+        ENGLISH.put("Предыдущий сервер","Previous server");
+        ENGLISH.put("Следующий сервер","Next server");
+        ENGLISH.put("Другого сервера пока нет","There is no other server yet");
+        ENGLISH.put("Скорость приёма","Download speed");
+        ENGLISH.put("Скорость отдачи","Upload speed");
+        ENGLISH.put("выключен","off");
+        ENGLISH.put("Свой сервер","Own server");
+        ENGLISH.put("Изменить имя","Change the name");
     }
 }

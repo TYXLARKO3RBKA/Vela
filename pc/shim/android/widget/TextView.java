@@ -70,7 +70,7 @@ public class TextView extends View {
         String s=text;
         if(n==1&&dots==TextUtils.TruncateAt.MIDDLE&&wide<1e6){TextPaint p=getPaint();p.setTextSize(px);s=TextUtils.ellipsize(s,p,wide,dots).toString();}
         if(n==1&&!end)wide=1e7f;
-        return new Lines(s,face,px,spacing,color,wide,n,end,lineAdd,lineMult,Gravity.x(gravity));
+        return new Lines(s,face,px,spacing,color,wide,n,end,lineAdd,lineMult,n==1?0:Gravity.x(gravity));
     }
     private float fit(float wide,float high){
         if(hi<=0)return size;
@@ -102,7 +102,8 @@ public class TextView extends View {
         if(w<=0)return;
         Lines l=lines(w,h);
         float y=getPaddingTop()+Math.max(0,(h-l.height)*Gravity.y(gravity)),x=getPaddingLeft();
-        if(most()==1&&dots==null)x+=(w-l.width)*Gravity.x(gravity)-(Gravity.x(gravity)==0?0:(1e7f-l.width)*Gravity.x(gravity));
+        // One line stands by its own width. Skia would move it by the space that the ellipsis might need.
+        if(most()==1)x+=(w-l.width)*Gravity.x(gravity);
         int s=c.save();c.clipRect(0,0,getWidth(),getHeight()+1);
         if(!isEnabled()&&this instanceof Switch)c.skia().saveLayerAlpha(null,130);
         l.draw(c,x,Math.round(y));c.skia().restoreToCount(s);

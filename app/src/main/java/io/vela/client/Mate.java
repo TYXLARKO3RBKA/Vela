@@ -22,6 +22,8 @@ final class Mate extends View {
     private final Runnable redraw=this::invalidate;
     private int wear,coat,mood=SLEEP;
     private boolean allowed;
+    /** Zero when the sailor stands in a card that is already round. */
+    float corner=22;
     private float time,hoist,place=.5f,way=1;
     private long last,petted=-10000;
     Mate(Art art){
@@ -84,7 +86,7 @@ final class Mate extends View {
         boolean go=lively();long now=SystemClock.uptimeMillis();
         if(go){step(last==0?0:Math.min(.2f,(now-last)/1000f),wide);last=now;}else hoist=mast();
         c.save();c.translate(0,getHeight()-HIGH*k);c.scale(k,k);
-        path.rewind();float r=22*a.curve;path.addRoundRect(0,0,wide,HIGH,r,r,Path.Direction.CW);c.clipPath(path);
+        path.rewind();float r=corner*a.curve;path.addRoundRect(0,0,wide,HIGH,r,r,Path.Direction.CW);c.clipPath(path);
         sea(c,wide,0,Art.mix(a.bg,a.primary,a.dark?.34f:.24f));
         float x=wide*place,y=56+wave(x,0),lean=(float)Math.toDegrees(Math.atan((wave(x+9,0)-wave(x-9,0))/18))*.8f;
         c.save();c.translate(x,y);c.rotate(lean);c.scale(way,1);boat(c);c.restore();

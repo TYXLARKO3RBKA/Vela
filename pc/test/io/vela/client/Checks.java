@@ -26,6 +26,12 @@ public final class Checks {
     }
     static void turn(long ms)throws Exception{long end=System.nanoTime()+ms*1000000;while(System.nanoTime()<end){Looper.getMainLooper().drain();Thread.sleep(5);}}
     static App app(){return Desk.app;}
+    /** The nearest view with a click around these words. */
+    static android.view.View row(android.view.View v,String words){
+        if(v instanceof android.widget.TextView t&&t.getText().toString().equals(words)){while(!v.isClickable())v=(android.view.View)v.getParent();return v;}
+        if(v instanceof android.view.ViewGroup g)for(int i=0;i<g.getChildCount();i++){var x=row(g.getChildAt(i),words);if(x!=null)return x;}
+        return null;
+    }
     static void act(String action){app().startService(new Intent(app(),Tunnel.class).setAction(action));}
     static String read(File f)throws IOException{return f.exists()?Files.readString(f.toPath()):"";}
 
@@ -57,6 +63,18 @@ public final class Checks {
             new File(log+".down").createNewFile();int before=read(log).split("\nUSE ").length;act(Tunnel.START);
             until("hold",()->app().state==App.HOLD);yes(Desk.line(3)==null||true,"");
             until("back",()->app().state==App.ON);yes(read(log).split("\nUSE ").length>=before+2,"no second start");
+            act(Tunnel.STOP);until("off",()->app().state==App.OFF);
+        });
+        check("a silent chain is told about, turned off and connected again",()->{
+            List<String> ids=new ArrayList<>(app().data.entries.keySet());String cur=app().data.selected,in=ids.stream().filter(x->!x.equals(cur)).findFirst().get();
+            app().update(d->{d.hop=in;return "";});until("chain",()->app().data.hop.equals(in)&&!app().busy);
+            act(Tunnel.START);until("on",()->app().state==App.ON);yes(read(log).contains("\"hop\""),"the chain was not sent");
+            app().flow.clear();long now=android.os.SystemClock.elapsedRealtime();for(int i=20;i>=0;i--)app().flow.add(now-i*1000,(20-i)*30,(20-i)*600);
+            Desk.main.page(0);turn(200);yes(Desk.main.hint.getText().toString().contains("Цепочка"),"no hint: "+Desk.main.hint.getText());
+            Desk.main.hint.performClick();turn(300);android.view.View off=Decks.seen("Выключить цепочку");if(off==null)off=row(android.view.Window.top().getDecorView(),"Выключить цепочку");
+            int starts=read(log).split("SETUP ").length;off.performClick();until("chain off",()->app().data.hop.isEmpty()&&!app().busy);
+            until("on without it",()->{try{return app().state==App.ON&&read(log).split("SETUP ").length>starts;}catch(IOException e){return false;}});
+            String last=read(log);yes(!last.substring(last.lastIndexOf("\nUSE ")).contains("\"hop\""),"the chain is still there");
             act(Tunnel.STOP);until("off",()->app().state==App.OFF);
         });
         check("proxy mode: a taken port is refused, the system proxy is not touched",()->{

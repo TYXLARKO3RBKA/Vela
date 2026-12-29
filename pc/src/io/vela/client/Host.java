@@ -36,6 +36,8 @@ final class Host {
         p.group("Компьютер");
         p.item("globe","Что идёт через Vela",tun(app)?"Весь компьютер":"Прокси · 127.0.0.1:"+ProxyLine.port(app),()->mode(ui));
         p.item("gear","Запуск и фон",Autostart.on()?"Открывается вместе с системой":"Автозапуск, фон и горячие клавиши",()->start(ui));
+        boolean wide=Deck.on(app);
+        p.item("tiles","Панель в широком окне","Часы, серверы и скорость на одном экране",ui.a.primary,wide?"check":null,()->{app.prefs.edit().putBoolean(Deck.KEY,!wide).apply();ui.recreate();});
     }
     private static boolean off(App app){
         if(app.state==App.OFF)return true;
@@ -104,5 +106,9 @@ final class Host {
         }
         s.show();
     }
+    static boolean deck(Main m){return Deck.fits(m);}
+    static Object deck(Main m,android.widget.LinearLayout body){return new Deck(m,body);}
+    static void tick(Object deck){((Deck)deck).tick();}
+    static void resized(Object deck){((Deck)deck).resized();}
     static void focus(android.view.View v,Art a){}
 }

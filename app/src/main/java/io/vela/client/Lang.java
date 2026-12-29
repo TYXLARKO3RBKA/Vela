@@ -407,6 +407,15 @@ final class Lang {
             case "Входной сервер":return "Entry server";
             case "Без цепочки":return "No chain";
             case "Цепочка выключена":return "Chain is off";
+            case "Цепочка не отвечает":return "The chain does not answer";
+            case "Vela отправляет данные, но ответа почти нет. Чаще всего не работает входной сервер.":return "Vela sends data, but almost nothing comes back. Most often the entry server is down.";
+            case "Выключить цепочку":return "Turn the chain off";
+            case "Останется только выходной сервер. Он увидит твой IP":return "Only the exit server stays. It will see your IP";
+            case "Сменить входной сервер":return "Change the entry server";
+            case "Потом включи VPN снова":return "Then turn the VPN on again";
+            case "Для этого VPN ненадолго отключится, и трафик пойдёт напрямую.":return "The VPN turns off for a moment, and traffic goes directly.";
+            case "Цепочка серверов не отвечает. Нажми, чтобы исправить.":return "The server chain does not answer. Tap to fix it.";
+            case "через":return "via";
             case "Цепочка включена":return "Chain is on";
             case "Нужны ещё серверы VLESS, VMess или Trojan с TLS или REALITY.":return "Add more VLESS, VMess or Trojan servers with TLS or REALITY.";
             case "Входной сервер цепочки пропал из списка. Выбери другой":return "The entry server is no longer in the list. Choose another";
@@ -512,7 +521,7 @@ final class Lang {
             case "Включи блокировку без VPN":return "Block connections without VPN";
             case "Если Android остановит Vela, трафик пойдёт напрямую и сайты увидят твой IP. Системная блокировка это предотвращает.":return "If Android stops Vela, traffic goes direct and sites see your IP. The system block prevents this.";
             case "При смене Wi-Fi и мобильной сети Vela заново подключится к тому же серверу без внешней проверки связи.":return "When switching between Wi-Fi and mobile data, Vela reconnects to the same server without external connectivity checks.";
-            case "Vela 5.1.0 · Данные и лицензии":return "Vela 5.1.0 · Data and licenses";
+            case "Vela 5.2.0 · Данные и лицензии":return "Vela 5.2.0 · Data and licenses";
             case "Android не разрешил запуск VPN":return "Android denied permission to start the VPN";
             case "Установка отменена":return "Installation canceled";
             case "Установка прервана. Проверь, что APK доступен и не изменился.":return "Installation stopped. Make sure the APK is still available and has not changed.";

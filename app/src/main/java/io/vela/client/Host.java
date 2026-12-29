@@ -15,6 +15,11 @@ final class Host {
     static boolean locked(App app){return app.lockdown;}
     static void settings(Ui ui,Ui.Sheet page){}
     static void guard(Ui ui){}
+    /** The wide home screen exists only on a computer. */
+    static boolean deck(Main m){return false;}
+    static Object deck(Main m,android.widget.LinearLayout body){return null;}
+    static void tick(Object deck){}
+    static void resized(Object deck){}
     /** Shows where a TV remote or a keyboard is. A touch never moves this focus. */
     static void focus(android.view.View v,Art a){
         android.graphics.drawable.GradientDrawable line=new android.graphics.drawable.GradientDrawable();
