@@ -18,6 +18,8 @@ public final class Checks {
     static void check(String name,Job j){
         try{j.run();passed++;System.out.println("PASS "+name);}catch(Throwable t){bad.add(name);System.out.println("FAIL "+name+" "+t);t.printStackTrace(System.out);}
     }
+    /** Files, settings and rights that Windows has in another form. {@link Win} checks them there. */
+    static void linux(String name,Job j){if(Session.WINDOWS)System.out.println("SKIP "+name);else check(name,j);}
     static void yes(boolean b,String why){if(!b)throw new AssertionError(why);}
     static void same(Object a,Object b){if(!Objects.equals(a,b))throw new AssertionError("expected "+a+" got "+b);}
     static void until(String what,BooleanSupplier ok)throws Exception{
@@ -121,7 +123,7 @@ public final class Checks {
                 same(300000L,m.up.get());same(300000L,m.down.get());
             }
         });
-        check("system proxy: set, restored, restored after a crash",()->{
+        linux("system proxy: set, restored, restored after a crash",()->{
             Map<String,String> real=new TreeMap<>();for(String k:new String[]{" mode",".http host",".http port",".https host",".https port",".socks host",".socks port"," ignore-hosts"})real.put("org.gnome.system.proxy"+k,k.endsWith("port")?"8080":k.endsWith("mode")?"'none'":"'old'");
             Map<String,String> before=new TreeMap<>(real);
             SystemProxy.shell=(c,in)->{
@@ -184,11 +186,11 @@ public final class Checks {
             int direct=0;for(int i=0;i<r.length();i++)if("direct".equals(r.getJSONObject(i).optString("outbound")))direct++;
             same(1,direct);same("proxy",c.getJSONObject("route").getString("final"));
         });
-        check("menu entry: signs of a path keep no meaning",()->{
+        linux("menu entry: signs of a path keep no meaning",()->{
             String s=Autostart.entry("/home/u/My $dir%\"x`/vela");yes(s.contains("Exec=\"/home/u/My \\\\$dir%%\\\\\"x\\\\`/vela\" --hidden"),s);
             Autostart.set(true);yes(Autostart.on(),"not set");yes(new File(home,"config/autostart/vela.desktop").isFile(),"wrong place");Autostart.set(false);yes(!Autostart.on(),"left");
         });
-        check("data: folder and key are closed to others, links are not readable",()->{
+        linux("data: folder and key are closed to others, links are not readable",()->{
             same("rwx------",java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(home.toPath())));
             app().prefs.edit().commit();Context.flush();int keys=0;
             for(Path p:Files.walk(home.toPath()).filter(Files::isRegularFile).toList()){

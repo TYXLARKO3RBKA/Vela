@@ -1,0 +1,102 @@
+package io.vela.client;
+
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.TimeUnit;
+import org.json.*;
+
+/**
+ * The real program on a real Windows: its own cores, the helper with rights, the tunnel and the registry.
+ * It changes the network of the computer, so it runs only on a throw-away machine. The server is started here too.
+ * Arguments: folder of the program, folder of the data, "check" or "seed".
+ */
+public final class Win {
+    static File log;static Process server;
+    static String run(int seconds,String... c)throws Exception{
+        Process p=new ProcessBuilder(c).redirectErrorStream(true).start();p.getOutputStream().close();
+        StringBuilder out=new StringBuilder();Thread t=new Thread(()->{try{out.append(new String(p.getInputStream().readAllBytes(),StandardCharsets.UTF_8));}catch(IOException e){}});t.start();
+        if(!p.waitFor(seconds,TimeUnit.SECONDS)){p.destroyForcibly();return "timeout "+out;}
+        t.join(2000);return out.toString().trim();
+    }
+    static String power(String job)throws Exception{return run(40,System.getenv("SystemRoot")+"\\System32\\WindowsPowerShell\\v1.0\\powershell.exe","-NoProfile","-NonInteractive","-Command",job);}
+    /** The interface thread must go on while a program is waited for. */
+    static String web(String... more)throws Exception{
+        List<String> c=new ArrayList<>(List.of("curl.exe","-sS","-m","20","-o","NUL","-w","%{http_code}"));c.addAll(List.of(more));c.add("https://www.gstatic.com/generate_204");
+        String[] got={null};Thread t=new Thread(()->{try{got[0]=run(30,c.toArray(new String[0]));}catch(Exception e){got[0]=e.toString();}});t.start();
+        while(t.isAlive())Checks.turn(50);return got[0];
+    }
+    static String wait(String job)throws Exception{String[] got={null};Thread t=new Thread(()->{try{got[0]=power(job);}catch(Exception e){got[0]=e.toString();}});t.start();while(t.isAlive())Checks.turn(50);return got[0];}
+    static int served()throws IOException{return log.exists()?new String(Files.readAllBytes(log.toPath()),StandardCharsets.UTF_8).split(" accepted ",-1).length-1:0;}
+
+    /** A server with REALITY on this very computer. Its program has another name, so Vela can keep it out of the tunnel. */
+    static String serve(File program,File dir)throws Exception{
+        dir.mkdirs();File exe=new File(dir,"server.exe");Files.copy(new File(program,"xray.exe").toPath(),exe.toPath(),StandardCopyOption.REPLACE_EXISTING);
+        List<String> keys=new ArrayList<>();for(String s:run(20,exe.getPath(),"x25519").split("\\R")){String v=s.substring(s.lastIndexOf(':')+1).trim();if(v.matches("[A-Za-z0-9_-]{43}"))keys.add(v);}
+        String me;try(DatagramSocket s=new DatagramSocket()){s.connect(InetAddress.getByName("1.1.1.1"),443);me=s.getLocalAddress().getHostAddress();}
+        int port=24443;String id=UUID.randomUUID().toString();log=new File(dir,"access.txt");Files.deleteIfExists(log.toPath());
+        JSONObject in=new JSONObject().put("listen","0.0.0.0").put("port",port).put("protocol","vless")
+            .put("settings",new JSONObject().put("decryption","none").put("clients",new JSONArray().put(new JSONObject().put("id",id).put("flow","xtls-rprx-vision"))))
+            .put("streamSettings",new JSONObject().put("network","tcp").put("security","reality").put("realitySettings",new JSONObject().put("dest","1.1.1.1:443")
+                .put("serverNames",new JSONArray().put("one.one.one.one")).put("privateKey",keys.get(0)).put("shortIds",new JSONArray().put("a1b2c3d4"))));
+        JSONObject cfg=new JSONObject().put("log",new JSONObject().put("loglevel","warning").put("access",log.getPath()).put("error",new File(dir,"error.txt").getPath()))
+            .put("inbounds",new JSONArray().put(in)).put("outbounds",new JSONArray().put(new JSONObject().put("protocol","freedom")));
+        File file=new File(dir,"server.json");Files.writeString(file.toPath(),cfg.toString());
+        server=new ProcessBuilder(exe.getPath(),"run","-c",file.getPath()).redirectErrorStream(true).redirectOutput(new File(dir,"server.txt")).start();Thread.sleep(1500);
+        System.out.println("server "+(server.isAlive()?"runs":"FAILED "+Files.readString(new File(dir,"server.txt").toPath())));
+        return "vless://"+id+"@"+me+":"+port+"?type=tcp&security=reality&flow=xtls-rprx-vision&sni=one.one.one.one&fp=chrome&pbk="+keys.get(1)+"&sid=a1b2c3d4#Test%20server";
+    }
+    private static void step(String s)throws Exception{Checks.app().startService(new android.content.Intent(Checks.app(),Tunnel.class).setAction(s));}
+    private static void until(int seconds,int state)throws Exception{
+        long end=System.nanoTime()+seconds*1_000_000_000L;while(Checks.app().state!=state){if(System.nanoTime()>end)throw new AssertionError("wanted "+state+" state="+Checks.app().state+" "+Checks.app().lastError);Checks.turn(30);}
+    }
+    private static final String PROXY="$p=Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings';\"$($p.ProxyEnable)|$($p.ProxyServer)|$($p.ProxyOverride)\"";
+
+    public static void main(String[] a)throws Exception{
+        if(!Session.WINDOWS||!"true".equals(System.getenv("GITHUB_ACTIONS")))throw new IllegalStateException("This check changes the network. It is only for a throw-away Windows machine");
+        File program=new File(a[0]).getCanonicalFile(),home=new File(a[1]);Session.folder=program;boolean seed=a[2].equals("seed");
+        String link=serve(program,new File(home.getAbsoluteFile().getParentFile(),"vela-server"+(seed?"2":"")));
+        Shots.boot(home);Shots.size(1000,700);Shots.window();App app=Desk.app;
+        if(seed)link+="\n"+Tour.link(2,"Хельсинки")+"\n"+Tour.link(3,"Франкфурт")+"\n"+Tour.link(4,"Варшава");
+        app.acceptBatch(Profile.review(link),false,null);Checks.until("saved",()->!app.busy&&app.data.current()!=null);
+        app.prefs.edit().putStringSet("excluded",new HashSet<>(Set.of("server.exe"))).commit();
+        if(seed){app.prefs.edit().putInt("updateDaily",2).putBoolean("notified",true).commit();android.content.Context.flush();System.out.println("seeded "+app.data.entries.size());System.exit(0);}
+
+        System.out.println("before: web "+web()+", adapters "+wait("(Get-NetAdapter|Where Status -eq Up).Name -join ','"));
+        Checks.check("the vault key is sealed for this account and opens again",()->{
+            byte[] raw=Files.readAllBytes(Files.walk(home.toPath()).filter(p->p.toString().endsWith(".key")).findFirst().get());Checks.yes(raw.length>32,"plain key "+raw.length);
+            android.security.keystore.KeyBox.install(new File(home,"keys"));app.vault.load();
+            for(Path p:Files.walk(home.toPath()).filter(Files::isRegularFile).toList())Checks.yes(!new String(Files.readAllBytes(p),StandardCharsets.ISO_8859_1).contains("reality"),"open link in "+p);
+        });
+        Checks.check("whole computer: the tunnel comes up and carries the traffic",()->{
+            step(Tunnel.START);until(100,App.ON);System.out.println("     "+wait("Get-NetAdapter vela0|Select Name,Status,InterfaceDescription|Format-List|Out-String").replaceAll("\\s+"," "));
+            int before=served();Checks.same("204",web());Checks.yes(served()>before,"the request went past the server");
+            Checks.yes(wait("(Resolve-DnsName github.com -Type A -DnsOnly|Select -First 1).IPAddress").matches("(?s).*\\d+\\.\\d+.*"),"no names");
+            Desk.main.page(0);long end=System.nanoTime()+15_000_000_000L;while(app.rx==0&&System.nanoTime()<end){web();Checks.turn(300);}Checks.yes(app.rx>0,"the counter stands");System.out.println("     rx "+app.rx+" tx "+app.tx);
+        });
+        Checks.check("a killed core is replaced, the tunnel stays",()->{
+            Checks.yes(app.state==App.ON,"not connected");wait("Get-Process xray|Stop-Process -Force");long end=System.nanoTime()+15_000_000_000L;
+            while(app.state==App.ON&&System.nanoTime()<end)Checks.turn(30);Checks.yes(app.state!=App.ON,"not noticed");
+            Checks.yes(wait("(Get-NetAdapter vela0).Status").contains("Up"),"the tunnel went away");until(60,App.ON);int before=served();Checks.same("204",web());Checks.yes(served()>before,"past the server");
+        });
+        Checks.check("after a disconnect the usual network is back",()->{
+            step(Tunnel.STOP);until(40,App.OFF);Checks.turn(1500);Checks.yes(!wait("(Get-NetAdapter).Name -join ','").contains("vela0"),"adapter left");
+            int before=served();Checks.same("204",web());Checks.same(before,served());Checks.same("0",wait("@(Get-Process xray,sing-box -ErrorAction SilentlyContinue).Count"));
+        });
+        Checks.check("proxy mode: the system setting is made and given back",()->{
+            String old=wait(PROXY);app.prefs.edit().putInt(Host.MODE,1).putBoolean(Host.SYSTEM,true).commit();
+            step(Tunnel.START);until(60,App.ON);Checks.turn(3000);String now=wait(PROXY);System.out.println("     "+now);Checks.yes(now.startsWith("1|127.0.0.1:"+ProxyLine.port(app)+"|"),now);
+            int before=served();Checks.same("204",web("-x","http://127.0.0.1:"+ProxyLine.port(app)));Checks.yes(served()>before,"past the server");
+            step(Tunnel.STOP);until(40,App.OFF);Checks.turn(3000);String back=wait(PROXY);Checks.yes(back.replaceAll("^0?\\|","").equals(old.replaceAll("^0?\\|","")),old+" became "+back);
+            app.prefs.edit().putInt(Host.MODE,0).putBoolean(Host.SYSTEM,false).commit();
+        });
+        Checks.check("start with the system: written and removed",()->{
+            Autostart.set(true);Checks.yes(Autostart.on(),"not set");String s=wait("(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run').Vela");Checks.yes(s.contains("Vela.cmd\" --hidden"),s);
+            Autostart.set(false);Checks.yes(!Autostart.on(),"left");
+        });
+        server.destroyForcibly();
+        System.out.println("windows checks: "+Checks.passed+" passed, "+Checks.bad.size()+" failed "+Checks.bad);System.exit(Checks.bad.isEmpty()?0:1);
+    }
+}

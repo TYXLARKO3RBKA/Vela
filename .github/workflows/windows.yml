@@ -1,0 +1,78 @@
+name: Vela on Windows
+# Builds the desktop packages and tries the Windows one on a real Windows: window, mouse, tunnel, proxy.
+# The server runs on the same machine. No keys or servers of anybody are used.
+on:
+  workflow_dispatch:
+  push:
+    branches: [windows-test]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Build
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64" PATH="$JAVA_HOME_21_X64/bin:$PATH"
+          bash pc/build.sh
+          cp=$(ls libs/pc/*.jar libs/json.jar libs/zxing.jar third-party/*.jar | paste -sd:)
+          mkdir -p out/test
+          javac --release 21 -nowarn -encoding UTF-8 -proc:none -cp "build/pc/classes:$cp" -d out/test pc/test/io/vela/client/*.java
+          cp build/pc/Vela-*-windows-x64.zip pc/test/window.ps1 out/
+          sha256sum build/pc/Vela-*-{linux-x64.tar.gz,windows-x64.zip}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: package
+          path: out/
+          retention-days: 3
+  windows:
+    needs: package
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+          path: in
+      - name: Unpack
+        run: |
+          Expand-Archive (Get-ChildItem in/Vela-*-windows-x64.zip) C:\V
+          $p=(Get-ChildItem C:\V -Directory)[0].FullName; "PROGRAM=$p" >> $env:GITHUB_ENV
+          New-Item -ItemType Directory C:\out,C:\t | Out-Null
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version | Format-List
+      - name: Interface and logic
+        if: always()
+        run: |
+          $cp="$env:PROGRAM\Vela.jar;$env:PROGRAM\lib\*;$PWD\in\test"; $j="$env:PROGRAM\runtime\bin\java.exe"
+          & $j "-Dstdout.encoding=UTF-8" -Xmx512m -cp $cp io.vela.client.Decks C:\out\deck C:\t\deck\vela; $a=$LASTEXITCODE
+          & $j "-Dstdout.encoding=UTF-8" -Xmx512m -cp $cp io.vela.client.Checks C:\t\shots C:\t\checks\vela; $b=$LASTEXITCODE
+          "panel $a, checks $b"; exit ($a+$b)
+      - name: Tunnel, proxy, registry
+        if: always()
+        timeout-minutes: 8
+        run: |
+          $cp="$env:PROGRAM\Vela.jar;$env:PROGRAM\lib\*;$PWD\in\test"
+          & "$env:PROGRAM\runtime\bin\java.exe" "-Dstdout.encoding=UTF-8" -Xmx384m -cp $cp io.vela.client.Win $env:PROGRAM C:\t\win\vela check
+      - name: The window
+        if: always()
+        timeout-minutes: 6
+        run: |
+          Get-Process xray,sing-box,server,javaw -ErrorAction SilentlyContinue | Stop-Process -Force
+          $cp="$env:PROGRAM\Vela.jar;$env:PROGRAM\lib\*;$PWD\in\test"
+          & "$env:PROGRAM\runtime\bin\java.exe" "-Dstdout.encoding=UTF-8" -Xmx384m -cp $cp io.vela.client.Win $env:PROGRAM "$env:LOCALAPPDATA\Vela5" seed
+          & ./in/window.ps1 -Program $env:PROGRAM -Out C:\out\window
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: pictures
+          path: C:\out
+          retention-days: 3
