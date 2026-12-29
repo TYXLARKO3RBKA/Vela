@@ -77,6 +77,22 @@ public final class Checks {
             String last=read(log);yes(!last.substring(last.lastIndexOf("\nUSE ")).contains("\"hop\""),"the chain is still there");
             act(Tunnel.STOP);until("off",()->app().state==App.OFF);
         });
+        check("a waiting chain change dies with a new press or a new session",()->{
+            List<String> ids=new ArrayList<>(app().data.entries.keySet());String in=ids.stream().filter(x->!x.equals(app().data.selected)).findFirst().get();
+            app().update(d->{d.hop=in;return "";});until("chain",()->app().data.hop.equals(in)&&!app().busy);
+            for(int way=0;way<2;way++){
+                act(Tunnel.START);until("on",()->app().state==App.ON);Desk.main.chainHelp();turn(200);
+                if(way==0){
+                    row(android.view.Window.top().getDecorView(),"Выключить цепочку").performClick();until("waits",()->Desk.main.whenOff!=null);
+                    Desk.main.primaryAction();yes(Desk.main.whenOff==null,"still waits");
+                }else{
+                    // The job of another session is found by a running one.
+                    Shots.closeSheets();Desk.main.whenOff=()->{throw new AssertionError("a stale job ran");};app().changed();yes(Desk.main.whenOff==null,"kept");act(Tunnel.STOP);
+                }
+                until("off",()->app().state==App.OFF);turn(600);same(in,app().data.hop);same(App.OFF,app().state);
+            }
+            app().update(d->{d.hop="";return "";});until("no chain",()->app().data.hop.isEmpty()&&!app().busy);
+        });
         check("proxy mode: a taken port is refused, the system proxy is not touched",()->{
             try(ServerSocket busy=new ServerSocket(0,1,InetAddress.getByName("127.0.0.1"))){
                 prefs.edit().putInt(Host.MODE,1).putInt(Host.PORT,busy.getLocalPort()).commit();

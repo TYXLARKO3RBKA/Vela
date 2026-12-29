@@ -953,6 +953,7 @@ public final class Main extends Design {
         if(app.state!=App.STOPPING)startService(new Intent(this,Tunnel.class).setAction(Tunnel.STOP));
     }
     void primaryAction(){
+        whenOff=null; // What the user presses now comes first.
         if(app.locked){app.load();app.changed();return;}
         // Loading a subscription through the VPN must not delay a disconnect.
         if(app.busy&&app.state==App.OFF)return;
@@ -1041,7 +1042,8 @@ public final class Main extends Design {
         pingKey.show(pending?App.STARTING:App.OFF,tr(pending?"Остановить проверку":"Проверить пинг"),!app.busy&&app.state!=App.VERIFY);
         if(tab==1)ensureServers();
         news();if(resumed&&!sealed)app.updates.auto();
-        if(whenOff!=null&&app.state==App.OFF&&!app.busy){Runnable job=whenOff;whenOff=null;app.ui.post(()->{if(!isDestroyed()&&!sealed&&app.state==App.OFF)job.run();});}
+        Runnable job=afterOff();
+        if(job!=null){app.ui.post(()->{if(!isDestroyed()&&!sealed&&app.state==App.OFF)job.run();});}
         tick();scheduleClock();
     }
     private void ensureServers(){
@@ -1142,7 +1144,15 @@ public final class Main extends Design {
         }
     }
     // ---- A chain that does not answer --------------------------------------------
-    private boolean chainSilent;private Runnable whenOff;
+    private boolean chainSilent;
+    /** A change that waits for the end of one session. It must never reach a later one. */
+    Runnable whenOff;private Tunnel offOf;private long offUntil;
+    private Runnable afterOff(){
+        if(whenOff==null)return null;
+        if(SystemClock.elapsedRealtime()>offUntil||app.state!=App.OFF&&app.tunnel!=offOf){whenOff=null;offOf=null;return null;}
+        if(app.state!=App.OFF||app.busy)return null;
+        Runnable job=whenOff;whenOff=null;offOf=null;return job;
+    }
     boolean chained(){Vault.Entry e=app.data.current();return e!=null&&!app.data.hop.isEmpty()&&Chain.problem(app.data,e.p)==null;}
     private void listenChain(){
         boolean before=chainSilent;
@@ -1155,7 +1165,10 @@ public final class Main extends Design {
         Sheet s=new Sheet("Цепочка не отвечает");protectSecret(s.dialog.getWindow());
         s.item("server",tr("Вход")+" · "+split(in)[1],null,a.primary,null,null);s.item("globe",tr("Выход")+" · "+split(exit)[1],null,a.primary,null,null);
         s.note("Vela отправляет данные, но ответа почти нет. Чаще всего не работает входной сервер.");
-        s.item("close","Выключить цепочку","Останется только выходной сервер. Он увидит твой IP",()->changeChain(()->app.update(d->{d.hop="";return "Цепочка выключена";},this::connect)));
+        s.item("close","Выключить цепочку","Останется только выходной сервер. Он увидит твой IP",()->changeChain(()->{
+            // Only the chain that was shown here may be turned off.
+            if(app.data.hop.equals(in.id))app.update(d->{d.hop="";return "Цепочка выключена";},this::connect);
+        }));
         s.item("refresh","Сменить входной сервер","Потом включи VPN снова",()->changeChain(this::chainPanel));
         s.note("Для этого VPN ненадолго отключится, и трафик пойдёт напрямую.");s.show();
     }
@@ -1164,7 +1177,7 @@ public final class Main extends Design {
         if(app.state==App.OFF){job.run();return;}
         if(app.tunnel!=null)app.tunnel.refreshPolicy();
         if(app.alwaysOn){guardPanel();return;}
-        whenOff=job;stop();
+        whenOff=job;offOf=app.tunnel;offUntil=SystemClock.elapsedRealtime()+20000;stop();
     }
     private void updateHero(){
         int state=app.state;react(state);
