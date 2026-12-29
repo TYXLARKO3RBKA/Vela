@@ -13,7 +13,8 @@ No signing keys are supplied.
 
 Desktop x64 · bash pc/build.sh · Xray 26.11.9, sing-box 1.14.10, Temurin JRE 21.0.13.1+2
 Vela-5.2.0-linux-x64.tar.gz SHA-256 465b4f9858a58342015b4d4e2cc78fdfaec59e9f670e940de8b693683b2865a3
-Vela-5.2.0-windows-x64.zip SHA-256 d0faf35c5305b6a3e488950dd831e601fe107db42b9ef3dd8a9ec697b29448ac
+Vela-5.2.0-windows-x64.zip SHA-256 46d5c3eac9accf8610c2c848e9c7ebac384d21dc6cd84ab794b5b7b2ee6452df
+The Windows package is built by GitHub from 2b1b58b2d6d22d4cf707c81f7fe4e1e896f16e82, tag v5.2.0-windows, and tried there on Windows Server 2025
 Not signed with a Microsoft certificate
 
 Previous build 5.1.0, code 51

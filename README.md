@@ -1,6 +1,6 @@
 # Vela
 
-VPN-клиент для Android 9 и новее (ARM64) и Linux (x64). Версия для Windows ещё проверяется. Vela подключается к твоим собственным серверам и подпискам. Серверы в приложение не входят.
+VPN-клиент для Android 9 и новее (ARM64), Linux (x64) и Windows 10 и 11 (x64). Vela подключается к твоим собственным серверам и подпискам. Серверы в приложение не входят.
 
 **[Скачать последний выпуск](https://github.com/TYXLARKO3RBKA/Vela/releases/latest)** · [Сайт](https://tyxlarko3rbka.github.io/Vela/) · [Telegram](https://t.me/velaclient)
 
