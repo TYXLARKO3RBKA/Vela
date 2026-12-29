@@ -18,6 +18,8 @@ final class Pair implements Closeable {
     private final ServerSocket door;
     final String code;
     private final byte[] secret;
+    /** Closing only stops the work. The secret is wiped by the sender itself, when nothing can use it any more. */
+    private volatile boolean closed;private volatile Socket active;
     Pair(InetAddress me)throws IOException{
         if(!(me instanceof Inet4Address))throw new IOException();
         door=new ServerSocket(0,2,me);byte[] raw=new byte[15];new SecureRandom().nextBytes(raw);
@@ -51,19 +53,21 @@ final class Pair implements Closeable {
             for(int n=0;n<TRIES;n++){
                 long left=(end-System.nanoTime())/1000000;if(left<=0)break;door.setSoTimeout((int)left);
                 try(Socket s=door.accept()){
+                    active=s;alive();
                     s.setSoTimeout(6000);DataInputStream in=new DataInputStream(s.getInputStream());byte[] hello=new byte[32];
                     try{in.readFully(hello);}catch(IOException gone){continue;}
-                    if(!MessageDigest.isEqual(hello,mac(secret,"hello")))continue;
+                    alive();if(!MessageDigest.isEqual(hello,mac(secret,"hello")))continue;
                     byte[] iv=new byte[12];new SecureRandom().nextBytes(iv);byte[] sealed=crypt(Cipher.ENCRYPT_MODE,secret,iv,data);
                     DataOutputStream out=new DataOutputStream(new BufferedOutputStream(s.getOutputStream()));
-                    out.writeInt(sealed.length);out.write(iv);out.write(sealed);out.flush();
+                    alive();out.writeInt(sealed.length);out.write(iv);out.write(sealed);out.flush();
                     byte[] done=new byte[32];try{in.readFully(done);}catch(IOException gone){continue;}
                     if(MessageDigest.isEqual(done,mac(secret,"done")))return;
                 }
             }
             throw new IOException("time");
-        }finally{Arrays.fill(data,(byte)0);close();}
+        }finally{close();Arrays.fill(data,(byte)0);Arrays.fill(secret,(byte)0);}
     }
+    private void alive()throws IOException{if(closed)throw new IOException("closed");}
     static byte[] receive(byte[] code)throws Exception{
         byte[] secret=Arrays.copyOfRange(code,6,15);InetAddress there=InetAddress.getByAddress(Arrays.copyOf(code,4));
         // The code comes from a person, so it must not lead out of the local network.
@@ -77,5 +81,8 @@ final class Pair implements Closeable {
             s.getOutputStream().write(mac(secret,"done"));s.getOutputStream().flush();return plain;
         }
     }
-    @Override public void close(){Arrays.fill(secret,(byte)0);try{door.close();}catch(IOException e){}}
+    @Override public void close(){
+        closed=true;try{door.close();}catch(IOException e){}
+        Socket s=active;if(s!=null)try{s.close();}catch(IOException e){}
+    }
 }

@@ -118,6 +118,15 @@ public final class Checks {
             byte[] wrong=code.clone();wrong[14]^=1;boolean refused=false;try{Pair.receive(wrong);}catch(IOException e){refused=true;}yes(refused,"a wrong code got an answer");
             yes(Arrays.equals(data,Pair.receive(code)),"data changed");t.join(5000);yes(!t.isAlive()&&bad[0]==null,"sender "+bad[0]);
             boolean once=false;try{Pair.receive(code);}catch(IOException e){once=true;}yes(once,"the code works twice");
+            // The window is closed while somebody is connected: a key of zeros must open nothing.
+            Pair shut=new Pair(InetAddress.getByName("127.0.0.1"));byte[] at=Pair.read(shut.code);byte[] what=data.clone();Throwable[] end={null};
+            Thread w=new Thread(()->{try{shut.send(what);}catch(Exception e){end[0]=e;}});w.start();
+            try(Socket s=new Socket("127.0.0.1",(at[4]&255)<<8|at[5]&255)){
+                s.setSoTimeout(3000);Thread.sleep(200);shut.close();
+                javax.crypto.Mac m=javax.crypto.Mac.getInstance("HmacSHA256");m.init(new javax.crypto.spec.SecretKeySpec(new byte[9],"HmacSHA256"));
+                int got=-1;try{s.getOutputStream().write(m.doFinal("vela pair 1 hello".getBytes()));got=s.getInputStream().read();}catch(IOException e){}same(-1,got);
+            }
+            w.join(5000);yes(!w.isAlive()&&end[0]!=null,"the sender goes on");
             byte[] far=code.clone();far[0]=8;far[1]=8;far[2]=8;far[3]=8;boolean local=false;try{Pair.receive(far);}catch(IOException e){local="address".equals(e.getMessage());}yes(local,"a code led to the internet");
             same(null,Pair.read("ABC"));same(null,Pair.read("UUUU-UUUU-UUUU-UUUU-UUUU-UUUU"));
         });
