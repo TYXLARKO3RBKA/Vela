@@ -121,7 +121,7 @@ abstract class Design extends HomeEditor {
             add(sky,t,0,42,1);if(i+1<chips.length)space(sky,3);
         }
         add(s.body,sky,F,42);space(s.body,6);
-        Switch animate=new Switch(this);animate.setText(tr("Движение погоды"));
+        Switch animate=Fonts.on(new Switch(this));animate.setText(tr("Движение погоды"));
         animate.setTextColor(a.ink);animate.setChecked(app.prefs.getBoolean("skyMotion",true));
         animate.setOnCheckedChangeListener((btn,on)->{sample.previewMotion=on;sample.invalidate();});
         add(s.body,animate,F,48);
@@ -276,17 +276,44 @@ abstract class Design extends HomeEditor {
         app.io.execute(()->{
             AtomicFile store=new AtomicFile(paperFile());
             try{
-                Bitmap photo=open(uri);
+                Bitmap photo=open(uri);int seed=seed(photo);
                 FileOutputStream out=store.startWrite();
                 try{if(!photo.compress(Bitmap.CompressFormat.JPEG,90,out))throw new IOException();store.finishWrite(out);}
                 catch(Exception ex){store.failWrite(out);throw ex;}
                 app.ui.post(()->{
                     app.prefs.edit().putInt(Backdrop.MODE,Backdrop.PHOTO).remove(Backdrop.SHADE).apply();
                     if(!isDestroyed()){dropPhoto();paperChanged();}
-                    app.message("Обои изменены");
+                    app.message("Обои изменены");offerColors(seed);
                 });
             }catch(Exception ex){app.ui.post(()->app.message("Не удалось открыть изображение"));}
         });
+    }
+    private static int seed(Bitmap photo){
+        Bitmap small=Bitmap.createScaledBitmap(photo,24,40,true);int[] dots=new int[24*40];small.getPixels(dots,0,24,0,0,24,40);return Tint.seed(dots);
+    }
+    private static final String QUIET="paperQuiet";
+    /** After new wallpaper. Nothing changes without a question, unless the colours already follow the photo. */
+    private void offerColors(int seed){
+        if(isDestroyed())return;
+        if(app.prefs.getInt("palette",4)==Art.PAPER){wearColors(seed);return;}
+        if(!app.prefs.getBoolean(QUIET,false))colorsOf(seed);
+    }
+    private void wearColors(int seed){
+        app.prefs.edit().putInt(Art.SEED,seed).putInt("palette",Art.PAPER).remove(QUIET).apply();Quick.update(app);recreate();
+    }
+    private void colorsOf(int seed){
+        Sheet s=new Sheet("Цвета под обои");Art now=new Art(this,app,Art.PAPER,app.prefs.getInt("mode",0),new int[]{seed});
+        LinearLayout card=row();pad(card,16,0,14,0);card.setBackground(a.plain(now.card,20));
+        LinearLayout frame=col();pad(frame,14,14,14,14);frame.setBackground(a.plain(now.bg,26));
+        add(card,label("Подключено",16,now.ink,true),0,W,1);
+        TextView pill=label("VPN",12,now.onPrimary,true);pill.setGravity(CENTER);pill.setBackground(a.plain(now.primary,16));add(card,pill,54,30);
+        add(frame,card,F,56);space(frame,10);LinearLayout dots=row();dots.setGravity(CENTER);
+        for(int color:new int[]{now.primary,now.soft,now.tint,now.edge,now.ink}){View dot=new View(this);dot.setBackground(a.plain(color,15));add(dots,dot,30,30);space(dots,8);}
+        fill(frame,dots);fill(s.body,frame);space(s.body,12);
+        s.note("Кнопки, вкладки, карточки и график станут в цвет обоев. Светлая и тёмная тема продолжат работать.");
+        s.submit("Подобрать цвета",()->wearColors(seed));
+        s.item("close","Оставить как есть","Предложение останется в «Обоях»",()->app.prefs.edit().putBoolean(QUIET,true).apply());
+        s.show();
     }
     private void pickImage(int request){
         try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),request);}
@@ -353,14 +380,14 @@ abstract class Design extends HomeEditor {
                 if(frame==null)throw new IOException();
                 // The first frame decides how strongly the wallpaper is covered. It can be changed later.
                 Bitmap small=Bitmap.createScaledBitmap(frame,24,40,true);int[] dots=new int[24*40];small.getPixels(dots,0,24,0,0,24,40);
-                int shade=Math.max(30,Tint.shade(dots,bg,ink));
+                int shade=Math.max(30,Tint.shade(dots,bg,ink)),seed=Tint.seed(dots);
                 File target=picture?LivePaper.image(this):LivePaper.video(this),old=picture?LivePaper.video(this):LivePaper.image(this);
                 if(!temp.renameTo(target))throw new IOException();
                 old.delete();
                 app.ui.post(()->{
                     app.prefs.edit().putInt(Backdrop.MODE,Backdrop.MOVIE).putInt(LivePaper.SHADE,shade).apply();
                     if(!isDestroyed())paperChanged();
-                    app.message("Обои изменены");
+                    app.message("Обои изменены");offerColors(seed);
                 });
             }catch(Exception|OutOfMemoryError e){app.ui.post(()->app.message("Выбери MP4, WebM, GIF или живой WebP до 48 МБ"));}
             finally{if(temp!=null)temp.delete();}
@@ -397,6 +424,10 @@ abstract class Design extends HomeEditor {
                     int now=shade[0]<0?percent:shade[0];
                     live.photo(photo,now);veil.setProgress(now);
                 });
+                part.item("palette","Цвета под обои",app.prefs.getInt("palette",4)==Art.PAPER?"Включены. Другие цвета есть в «Палитре»":"Кнопки, вкладки и график в тон фото",()->s.dispatch(()->{
+                    savePaper(mode[0],speed[0],shade[0]);File file=paperFile();
+                    app.io.execute(()->{try{Bitmap photo=stored(file);if(photo==null)return;int seed=seed(photo);app.ui.post(()->{if(!isDestroyed())colorsOf(seed);});}catch(Exception ignored){}});
+                }));
                 part.item("file","Выбрать другое фото",null,()->s.dispatch(()->pickImage(PAPER)));
             }else if(mode[0]==Backdrop.MOVIE){
                 bar(controls,"Приглушить видео",0,90,cover[0],v->{cover[0]=v;movie.shade(v);});
@@ -696,7 +727,7 @@ abstract class Design extends HomeEditor {
     private void toggle(Sheet s,String name,String key,boolean fallback){
         if(Host.PC&&Host.hides(name))return;
         LinearLayout l=row();pad(l,7,0,7,0);add(l,text(name,16,a.ink,true),0,W,1);
-        Switch b=new Switch(this);b.setChecked(app.prefs.getBoolean(key,fallback));b.setContentDescription(name);
+        Switch b=Fonts.on(new Switch(this));b.setChecked(app.prefs.getBoolean(key,fallback));b.setContentDescription(name);
         b.setOnCheckedChangeListener((btn,v)->{
             app.prefs.edit().putBoolean(key,v).apply();
             if("shieldScreen".equals(key))protectWindows(s.dialog.getWindow());
@@ -714,7 +745,7 @@ abstract class Design extends HomeEditor {
         Sheet s=new Sheet("Палитра");
         int selected=app.prefs.getInt("palette",4);
         for(int i=0;i<App.PALETTES.length;i++){
-            if(i==3&&android.os.Build.VERSION.SDK_INT<31)continue;
+            if(i==3&&android.os.Build.VERSION.SDK_INT<31||i==Art.PAPER&&!app.prefs.contains(Art.SEED))continue;
             int index=i;
             Art sample=new Art(this,app,i);
             LinearLayout line=row();line.setGravity(MID);pad(line,14,0,14,0);
@@ -738,6 +769,7 @@ abstract class Design extends HomeEditor {
     }
     private Art lookArt(java.util.Map<String,Object> look){
         int type=look.get("palette") instanceof Integer?(Integer)look.get("palette"):4;int[] inks=null;
+        if(type==Art.PAPER)inks=new int[]{LookView.number(look,Art.SEED)};
         if(type==5){inks=new int[6];for(int i=0;i<6;i++)inks[i]=LookView.number(look,"ink"+i);}
         return new Art(this,app,type,LookView.number(look,"mode"),inks);
     }
@@ -835,11 +867,19 @@ abstract class Design extends HomeEditor {
         dropPhoto();Quick.update(app);page(0);app.pendingMessage=tr(done);recreate();
     }
     private static final String BACKUP="themeBefore";
+    /** Colours made of a photo travel as own colours, because the photo stays here. */
+    private java.util.Map<String,Object> themeNow(){
+        java.util.Map<String,Object> all=new java.util.HashMap<>(app.prefs.getAll());
+        if(app.prefs.getInt("palette",4)!=Art.PAPER)return all;
+        int[] inks={a.bg,a.card,a.primary,a.ink,a.good,a.bad};all.put("palette",5);
+        for(int i=0;i<6;i++)all.put("ink"+i,inks[i]);
+        return all;
+    }
     void themeShare(){
         Sheet s=new Sheet("Тема по QR-коду");
         String code;
         try{
-            code=ThemeCode.encode(app.prefs.getAll());
+            code=ThemeCode.encode(themeNow());
             com.google.zxing.common.BitMatrix m=new com.google.zxing.qrcode.QRCodeWriter()
                 .encode(code,com.google.zxing.BarcodeFormat.QR_CODE,0,0);
             int side=m.getWidth(),scale=Math.max(1,d(230)/side);
@@ -887,7 +927,7 @@ abstract class Design extends HomeEditor {
         s.note("Изменятся только оформление и анимации. Серверы, правила и защита останутся прежними.");
         s.submit("Применить",()->{
             SharedPreferences.Editor edit=app.prefs.edit();
-            try{edit.putString(BACKUP,ThemeCode.encode(app.prefs.getAll()));}catch(Exception e){edit.remove(BACKUP);}
+            try{edit.putString(BACKUP,ThemeCode.encode(themeNow()));}catch(Exception e){edit.remove(BACKUP);}
             for(java.util.Map.Entry<String,Integer> row:theme.entrySet())
                 if(row.getValue()==null)edit.remove(row.getKey());else edit.putInt(row.getKey(),row.getValue());
             forgetTrio(edit);
@@ -985,6 +1025,57 @@ abstract class Design extends HomeEditor {
             recreate();
         });s.show();
     }
+    abstract boolean mateShown();
+    abstract void showMate(boolean on);
+    private TextView[] chips(LinearLayout into,String[] names,int count,int[] state,Runnable changed){
+        TextView[] all=new TextView[names.length];LinearLayout line=null;
+        Runnable paint=()->{for(int i=0;i<all.length;i++){boolean on=state[0]==i;all[i].setSelected(on);all[i].setBackground(a.ripple(on?a.primary:a.tint,20));all[i].setTextColor(on?a.onPrimary:a.ink);}};
+        for(int i=0;i<names.length;i++){
+            if(i%count==0){line=row();fill(into,line);space(into,5);}else space(line,5);
+            int n=i;TextView t=all[i]=label(names[i],14,a.ink,true);t.setGravity(CENTER);fit(t,10,14);pad(t,5,0,5,0);
+            action(t,names[i],()->{state[0]=n;paint.run();changed.run();});add(line,t,0,44,1);
+        }
+        paint.run();return all;
+    }
+    void matePanel(){
+        Sheet s=new Sheet("Морячок");
+        LinearLayout frame=col();frame.setBackground(a.round(a.bg,24));pad(frame,10,8,10,10);
+        Mate he=new Mate(a);he.show(App.ON);he.allowMotion(true);action(he,"Погладить морячка",he::pet);add(frame,he,F,104);fill(s.body,frame);space(s.body,8);
+        s.note("Спит, пока VPN выключен, и плывёт под парусом, когда включён. Если связь пропала, грустит. Нажми, чтобы погладить.");
+        boolean[] shown={mateShown()};
+        flip(s.body,"person","На главном экране","В лёгком режиме и в режиме одной кнопки его нет",shown,()->{});
+        int[] wear={Tuning.index(app.prefs,Mate.WEAR,Mate.WEARS.length)},coat={Tuning.index(app.prefs,Mate.COAT,Mate.COATS.length)};
+        s.group("Наряд");chips(s.body,Mate.WEARS,3,wear,()->he.dress(wear[0],coat[0]));
+        s.group("Цвет");chips(s.body,Mate.COATS,2,coat,()->he.dress(wear[0],coat[0]));
+        s.submit("Сохранить",()->{
+            app.prefs.edit().putInt(Mate.WEAR,wear[0]).putInt(Mate.COAT,coat[0]).apply();
+            if(shown[0]!=mateShown())showMate(shown[0]);
+            recreate();
+        });s.show();
+    }
+    void fontPanel(){
+        Sheet s=new Sheet("Шрифт");int now=Fonts.choice(app);
+        for(int i=0;i<Fonts.NAMES.length;i++){
+            int n=i;android.graphics.Typeface[] set=Fonts.load(this,i);if(set==null)continue;
+            LinearLayout line=row();pad(line,16,9,14,9);line.setBackground(a.ripple(i==now?a.soft:a.tint,22));LinearLayout words=col();
+            TextView name=label(Fonts.NAMES[i],20,a.ink,true),sample=label("Амстердам · 32 мс · 1,5 ГБ",14,a.muted,false);
+            name.setTypeface(set[2]);sample.setTypeface(set[0]==null?android.graphics.Typeface.DEFAULT:set[0]);
+            fill(words,name);space(words,3);fill(words,sample);add(line,words,0,W,1);
+            if(i==now)add(line,a.icon("check",a.primary,21),24,24);
+            action(line,Fonts.NAMES[i],()->s.dispatch(()->{app.prefs.edit().putInt(Fonts.KEY,n).apply();recreate();}));fill(s.body,line);space(s.body,6);
+        }
+        s.note("Шрифты лежат внутри Vela. Часы на карточке, уведомления и виджет не меняются.");s.show();
+    }
+    void cornerPanel(){
+        Sheet s=new Sheet("Форма карточек");int now=Art.edges(app);
+        for(int i=0;i<Art.EDGES.length;i++){
+            int n=i;LinearLayout line=row();pad(line,14,10,14,10);line.setBackground(a.ripple(i==now?a.soft:a.tint,22));
+            View box=new View(this);box.setBackground(a.plain(a.primary,new float[]{7,18,28}[i]/a.curve));add(line,box,86,56);space(line,16);
+            add(line,label(Art.EDGES[i],17,a.ink,true),0,W,1);if(i==now)add(line,a.icon("check",a.primary,21),24,24);
+            action(line,Art.EDGES[i],()->s.dispatch(()->{app.prefs.edit().putInt(Art.CORNERS,n).apply();recreate();}));fill(s.body,line);space(s.body,6);
+        }
+        s.show();
+    }
     void stylePanel(){
         Sheet s=new Sheet("Интерфейс");
         s.group("Оформление");
@@ -997,6 +1088,9 @@ abstract class Design extends HomeEditor {
         s.item("palette","Палитра",type==5?"Свои цвета":App.PALETTES[type],this::palettes);
         s.item("edit","Свои цвета","Палитра и три цвета",this::colorPanel);
         s.item("file","Обои",Backdrop.LABELS[Backdrop.mode(app.prefs)],this::paperPanel);
+        s.item("person","Морячок",mateShown()?"Живёт на главном экране":"Спрятан",this::matePanel);
+        s.item("edit","Шрифт",Fonts.NAMES[Fonts.choice(app)],this::fontPanel);
+        s.item("tiles","Форма карточек",Art.EDGES[Art.edges(app)],this::cornerPanel);
         s.item("qr","Тема по QR-коду","Поделиться своей или применить чужую",this::themeShare);
         s.item("moon","Живой фон","Карточка с часами: горы, погода и видео",this::scenePanel);
         s.item("moon","Снег на фоне",Snowfall.LABELS[snowChoice()],this::snowPanel);

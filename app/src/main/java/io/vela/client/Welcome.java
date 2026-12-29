@@ -23,7 +23,7 @@ final class Welcome extends android.widget.FrameLayout {
     private Runnable clockEdit;
     private final SimpleDateFormat dateFormat=new SimpleDateFormat("EEE, d MMMM",Locale.forLanguageTag("ru-RU"));
     private final SimpleDateFormat shortDate=new SimpleDateFormat("dd.MM.yyyy",Locale.ROOT);
-    private final Typeface black=Typeface.create(Typeface.DEFAULT,900,false);
+    private final Typeface black=Fonts.heavy;
     private LinearGradient sky;
     private String nick="",hello="",date="",time="";
     private int oldMinute=-1,oldDay=-1;
@@ -46,7 +46,7 @@ final class Welcome extends android.widget.FrameLayout {
     Welcome(Art art,HomeStyle style){
         super(art.ctx);
         setOutlineProvider(new android.view.ViewOutlineProvider(){
-            public void getOutline(View view,Outline out){out.setRoundRect(0,0,getWidth(),getHeight(),art.dp(31));}
+            public void getOutline(View view,Outline out){out.setRoundRect(0,0,getWidth(),getHeight(),art.dp(31*art.curve));}
         });
         setClipToOutline(true);a=art;this.style=style;
         previewMotion=((App)art.ctx.getApplicationContext()).prefs.getBoolean("skyMotion",true);
@@ -128,7 +128,7 @@ final class Welcome extends android.widget.FrameLayout {
         }
     }
     @Override protected void onSizeChanged(int w,int h,int oldW,int oldH){
-        clip.reset();clip.addRoundRect(0,0,w,h,a.dp(31),a.dp(31),Path.Direction.CW);
+        clip.reset();clip.addRoundRect(0,0,w,h,a.dp(31*a.curve),a.dp(31*a.curve),Path.Direction.CW);
         int top=0xff382864,base=0xff8261ae;
         if(!a.peony){top=Art.mix(top,a.seed,.45f);base=Art.mix(base,a.seed,.3f);}
         sky=new LinearGradient(0,0,w*.45f,h,top,base,Shader.TileMode.CLAMP);
@@ -249,10 +249,10 @@ final class Welcome extends android.widget.FrameLayout {
         float max=Math.max(48,(right-left-(style.clock==2?0:a.dp(10)))/scale);
         boolean greeting=!hello.isEmpty(),who=!style.hideName,day=style.date!=2;
         float total=(greeting?26:0)+(who?43:0)+(day?35:0),y=(144-total)/2;
-        if(greeting){name(c,hello,0,y+19,max,17,Ui.MEDIUM,style.color(HomeStyle.HELLO),false);y+=26;}
+        if(greeting){name(c,hello,0,y+19,max,17,Fonts.medium,style.color(HomeStyle.HELLO),false);y+=26;}
         if(who){name(c,nick,-1,y+32,max-27,35,black,style.color(HomeStyle.NAME),true);y+=43;}
         if(day){
-        letters.setTypeface(Ui.MEDIUM);letters.setTextSize(12.5f);letters.setLetterSpacing(.005f);
+        letters.setTypeface(Fonts.medium);letters.setTextSize(12.5f);letters.setLetterSpacing(.005f);
         if(letters.measureText(date)>max-22)letters.setTextSize(Math.max(10,12.5f*(max-22)/letters.measureText(date)));
         String label=TextUtils.ellipsize(date,letters,max-22,TextUtils.TruncateAt.END).toString();
         float dw=letters.measureText(label)+22;

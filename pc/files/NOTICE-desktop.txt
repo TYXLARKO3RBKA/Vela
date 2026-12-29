@@ -1,4 +1,4 @@
-Vela 5.0.4 for Linux and Windows
+Vela 5.1.0 for Linux and Windows
 
 Skija 0.145.0, JWM 0.4.25 and types 0.2.0, Copyright Humble UI and JetBrains, Apache-2.0
 https://github.com/HumbleUI/Skija   https://github.com/HumbleUI/JWM
@@ -7,6 +7,7 @@ https://skia.org
 Eclipse Temurin 21.0.13.1+2, GPL-2.0 with the Classpath Exception, see runtime/legal and runtime/NOTICE
 JSON-java 20260719, public domain
 SnakeYAML 2.5, Apache-2.0
+Nunito, Handjet and JetBrains Mono, SIL Open Font License 1.1, see NOTICE.txt and OFL-*.txt
 JCodec, BSD-2-Clause, see JCodec-LICENSE
 Xray-core 26.11.9, MPL-2.0, see LICENSE-Xray   https://github.com/XTLS/Xray-core/tree/v26.11.9
 sing-box 1.14.10, GPL-3.0-or-later, see LICENSE-sing-box   https://github.com/SagerNet/sing-box/tree/v1.14.10

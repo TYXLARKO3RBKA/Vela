@@ -20,11 +20,10 @@ abstract class Ui extends Activity {
     String tr(String value){return Host.word(value,app.prefs.getBoolean("en",false));}
     final static int F=MATCH_PARENT,W=WRAP_CONTENT;
     final static int MID=Gravity.CENTER_VERTICAL, CENTER=Gravity.CENTER;
-    final static Typeface MEDIUM=Typeface.create("sans-serif-medium",Typeface.NORMAL);
     int d(float n){return a.dp(n);}
     @Override protected void onCreate(Bundle b){
         super.onCreate(b);
-        app=(App)getApplication();a=new Art(this,app);
+        app=(App)getApplication();Fonts.use(this,Fonts.choice(app));a=new Art(this,app);
         if(Build.VERSION.SDK_INT>=33)setRecentsScreenshotEnabled(false);
         if(noPhotos())getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         if(Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
@@ -73,8 +72,8 @@ abstract class Ui extends Activity {
     void space(LinearLayout target,int n){add(target,new Space(this),n,n);}
     void spring(LinearLayout target){add(target,new Space(this),0,1,1);}
     TextView text(String s,float size,int color,boolean bold){
-        TextView t=new TextView(this);t.setText(tr(s));t.setTextSize(size);t.setTextColor(color);t.setIncludeFontPadding(false);
-        if(bold)t.setTypeface(MEDIUM);
+        TextView t=new TextView(this);t.setText(tr(s));t.setTextSize(size*Fonts.scale);t.setTextColor(color);t.setIncludeFontPadding(false);
+        if(bold)t.setTypeface(Fonts.medium);else Fonts.on(t);
         return t;
     }
     TextView label(String s,float size,int color,boolean bold){
@@ -104,7 +103,7 @@ abstract class Ui extends Activity {
     }
     void action(View v,String hint,Runnable job){
         if(hint!=null)v.setContentDescription(tr(hint));
-        if(v instanceof LinearLayout||v instanceof Art.Mark||v instanceof Welcome)touchEffect(v);
+        if(v instanceof LinearLayout||v instanceof Art.Mark||v instanceof Welcome||v instanceof Mate)touchEffect(v);
         v.setFilterTouchesWhenObscured(true);
         if(v.getForeground()==null)Host.focus(v,a);
         v.setFocusable(true);v.setOnClickListener(it->{
@@ -124,7 +123,7 @@ abstract class Ui extends Activity {
         action(l,title,onClick);return l;
     }
     EditText input(String hint,boolean multi){
-        EditText e=new EditText(this);
+        EditText e=Fonts.on(new EditText(this));
         e.setTextSize(16);e.setTextColor(a.ink);e.setHintTextColor(a.muted);
         e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS|(multi?InputType.TYPE_TEXT_FLAG_MULTI_LINE:0));
         e.setMaxLines(multi?5:1);e.setMinLines(multi?3:1);

@@ -1,4 +1,4 @@
-Vela 5.0.4, 2026
+Vela 5.1.0, 2026
 Android client, source available in the accompanying archive.
 
 AndroidLibXrayLite v26.12.22 by 2dust and contributors, LGPL-3.0
@@ -21,6 +21,11 @@ SnakeYAML 2.5, Apache 2.0. https://bitbucket.org/snakeyaml/snakeyaml/
 Vela 3.0. Map derived from Natural Earth, 1:110m admin 0 countries.
 Public domain, naturalearthdata.com. Markers use profile labels only.
 SnakeYAML 2.5, Copyright SnakeYAML authors, Apache License 2.0 (Apache-2.0).
+
+Fonts, SIL Open Font License 1.1, unchanged files:
+Nunito, Copyright 2014 The Nunito Project Authors, see OFL-nunito.txt
+Handjet, Copyright 2018 The Handjet Project Authors, see OFL-pixel.txt
+JetBrains Mono, Copyright 2020 The JetBrains Mono Project Authors, see OFL-mono.txt
 
 geosite.dat: domain-list-community, release 20261228130419
 https://github.com/v2fly/domain-list-community

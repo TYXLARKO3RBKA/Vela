@@ -16,7 +16,6 @@ final class ShieldMap extends View {
     private final int good;
     private final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
     private final Path path=new Path();
-    private static final Typeface HEAVY=Typeface.create(Typeface.DEFAULT,900,false);
     private int picked=-1;
     private float shown;
     private double clock;
@@ -105,12 +104,12 @@ final class ShieldMap extends View {
         float core=unit()*.31f*(1+.035f*(float)Math.sin(clock*2)*full);path.reset();
         for(int i=0;i<=120;i++){double z=i*Math.PI/60+clock*.25;float q=core*(1+.05f*(float)Math.cos((z-clock*.25)*9));float x=cx+q*(float)Math.cos(z),y=cy+q*(float)Math.sin(z);if(i==0)path.moveTo(x,y);else path.lineTo(x,y);}
         path.close();pen.setStyle(Paint.Style.FILL);int face=Art.mix(a.tint,a.primary,full);pen.setColor(face);c.drawPath(path,pen);
-        int ink=Art.foreground(face);pen.setColor(ink);pen.setTypeface(HEAVY);pen.setTextAlign(Paint.Align.CENTER);
+        int ink=Art.foreground(face);pen.setColor(ink);pen.setTypeface(Fonts.heavy);pen.setTextAlign(Paint.Align.CENTER);
         pen.setTextSize(core*(small?1.15f:.95f));c.drawText(String.valueOf(Math.round(shown)),cx,cy+core*(small?.40f:.22f),pen);
         if(small){if(moving()){removeCallbacks(tick);postDelayed(tick,FRAME*2);}return;}
-        pen.setTypeface(Ui.MEDIUM);pen.setTextSize(core*.32f);c.drawText(of+" "+on.length,cx,cy+core*.60f,pen);
+        pen.setTypeface(Fonts.medium);pen.setTextSize(core*.32f);c.drawText(of+" "+on.length,cx,cy+core*.60f,pen);
         if(picked>=0){
-            float y=getHeight()-a.dp(25);pen.setTypeface(Ui.MEDIUM);pen.setTextSize(a.dp(16));pen.setColor(a.ink);
+            float y=getHeight()-a.dp(25);pen.setTypeface(Fonts.medium);pen.setTextSize(a.dp(16));pen.setColor(a.ink);
             float wide=pen.measureText(names[picked]);if(wide>getWidth()-a.dp(16))pen.setTextSize(a.dp(16)*(getWidth()-a.dp(16))/wide);
             c.drawText(names[picked],cx,y,pen);pen.setTextSize(a.dp(13.5f));pen.setColor(on[picked]?a.good:a.muted);
             c.drawText((on[picked]?yes:no),cx,y+a.dp(18),pen);

@@ -76,6 +76,25 @@ final class Tint {
         float[] v=new float[3];hsv(seed,v);
         return hsv(v[0],Math.min(dark?.62f:.5f,v[1]*1.15f),dark?.58f:1);
     }
+    /** The main colour of a picture. The liveliest hue wins, a grey picture gives a calm grey. */
+    static int seed(int[] pixels){
+        double[] mass=new double[24];float[] v=new float[3];double all=0;
+        for(int p:pixels){hsv(p,v);double w=v[1]*v[2]*(v[1]<.12f||v[2]<.1f?.1:1);mass[(int)(v[0]/15)%24]+=w;all+=w;}
+        int best=0;double most=-1;
+        for(int i=0;i<24;i++){double m=mass[i]+.6*(mass[(i+1)%24]+mass[(i+23)%24]);if(m>most){most=m;best=i;}}
+        if(all<pixels.length*.03)return 0xff4b545d;
+        double sum=0,turn=0,rich=0;
+        for(int p:pixels){
+            hsv(p,v);double far=((v[0]-best*15-7.5+540)%360)-180,w=v[1]*v[2];
+            if(Math.abs(far)<=23){sum+=w;turn+=far*w;rich+=v[1]*w;}
+        }
+        return anchor(hsv((float)(best*15+7.5+turn/sum),(float)Math.max(.34,Math.min(.8,rich/sum)),.72f));
+    }
+    /** Darkens a colour until white text on it and the colour itself on a light background are readable. */
+    static int anchor(int color){
+        color|=BLACK;for(int i=0;i<40&&contrast(color,WHITE)<6;i++)color=mix(color,BLACK,.06);
+        return color;
+    }
     /** How strongly to cover a photo with the background, in percent, so that text is readable on nine tenths of it. */
     static int shade(int[] pixels,int bg,int ink){
         for(int s=20;s<85;s+=5){

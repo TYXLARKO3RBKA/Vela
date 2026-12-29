@@ -16,6 +16,7 @@ GPL относится к собственному коду Vela. Сторонн
 | Статистика RIPE NCC, ARIN, APNIC, LACNIC, AFRINIC от 2026-12-28 | Диапазоны стран, geoip.dat | Открытые данные реестров, tools/geo.py |
 | Natural Earth | Данные карты | Общественное достояние |
 | Open-Meteo, GeoNames | Погода по запросу | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [Open-Meteo](https://open-meteo.com/), [GeoNames](https://www.geonames.org/) |
+| Nunito, Handjet, JetBrains Mono | Шрифты интерфейса, app/src/main/assets/fonts | SIL OFL 1.1, app/src/main/assets/notices/OFL-nunito.txt, OFL-pixel.txt (Handjet) и OFL-mono.txt |
 | Manrope | Страница загрузки | SIL OFL, docs/OFL.txt |
 | JCodec, Roboto | Архивная версия для ПК | third-party/JCodec-LICENSE и desktop/assets/LICENSE-Roboto |
 

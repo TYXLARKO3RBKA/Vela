@@ -13,6 +13,15 @@ final class Art {
     final int bg,card,ink,muted,primary,onPrimary,soft,tint,edge,good,bad,seed;
     final boolean dark,peony;
     final float speed;
+    static final String CORNERS="corners";
+    static final String[] EDGES={"Чёткие","Мягкие","Круглые"};
+    private static final float[] CURVES={.38f,1,1.5f};
+    /** Every corner radius of the interface is multiplied by it. */
+    final float curve;
+    static int edges(App app){int n=app.prefs.getInt(CORNERS,1);return n>=0&&n<CURVES.length?n:1;}
+    /** The palette made of the wallpaper, and its only colour. */
+    static final int PAPER=12;
+    static final String SEED="paperSeed";
     long ms(long raw){return Math.max(1,Math.round(raw/speed));}
     static int foreground(int bg){return Color.luminance(bg)>.179f?BLACK:WHITE;}
     final Context ctx;
@@ -24,6 +33,7 @@ final class Art {
     }
     /** Colours of a style that is not in the settings yet. {@code inks} belong to palette 5. */
     Art(Context c,App app,int type,int mode,int[] inks){
+        curve=CURVES[edges(app)];
         ctx=c;speed=Math.max(.1f,Math.min(5f,app.prefs.getInt("motion",10)/10f));
         boolean night=mode==2 || mode==0 && (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
         // Custom colours do not depend on the light or dark mode. System bar icons and snow follow the real background.
@@ -39,6 +49,7 @@ final class Art {
             case 9:color=0xffa23840;break;
             case 10:color=0xff4b545d;break;
             case 11:color=0xff4249ad;break;
+            case PAPER:color=Tint.anchor(inks!=null&&inks[0]!=0?inks[0]:app.prefs.getInt(SEED,color));break;
         }
         if(type==5){
             bg=inks[0];card=inks[1];primary=inks[2];ink=inks[3];good=inks[4];bad=inks[5];
@@ -78,25 +89,27 @@ final class Art {
     int dp(float d){return Math.round(d*ctx.getResources().getDisplayMetrics().density);}
     /** Set when the interface is made of glass. Cards, soft buttons and accents then get another surface. */
     Glass glass;
-    GradientDrawable plain(int color,float radius){
+    GradientDrawable plain(int color,float radius){return shaped(color,radius*curve);}
+    private GradientDrawable shaped(int color,float radius){
         GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(radius));return g;
     }
     Drawable round(int color,float radius){return round(color,radius,radius);}
     /** Upper and lower corners differ in a group of rows. */
     Drawable round(int color,float top,float bottom){
+        top*=curve;bottom*=curve;
         if(glass!=null&&Color.alpha(color)==255){
             if(color==card)return glass.pane(Glass.CARD,color,top,bottom);
             if(color==soft)return glass.pane(Glass.SOFT,color,top,bottom);
             if(color==tint)return glass.pane(Glass.TINT,color,top,bottom);
             if(color==primary)return glass.pane(Glass.SOLID,color,top,bottom);
         }
-        GradientDrawable g=plain(color,top);
+        GradientDrawable g=shaped(color,top);
         if(top!=bottom){float t=dp(top),b=dp(bottom);g.setCornerRadii(new float[]{t,t,t,t,b,b,b,b});}
         return g;
     }
     Drawable ripple(int color,int radius){return ripple(color,radius,radius);}
     Drawable ripple(int color,float top,float bottom){
-        GradientDrawable mask=plain(WHITE,top);float t=dp(top),b=dp(bottom);if(top!=bottom)mask.setCornerRadii(new float[]{t,t,t,t,b,b,b,b});
+        GradientDrawable mask=plain(WHITE,top);float t=dp(top*curve),b=dp(bottom*curve);if(top!=bottom)mask.setCornerRadii(new float[]{t,t,t,t,b,b,b,b});
         return new RippleDrawable(android.content.res.ColorStateList.valueOf((primary&0x00ffffff)|0x2a000000),round(color,top,bottom),mask);
     }
     View icon(String kind,int color,int size){return new Mark(ctx,kind,color,dp(size));}

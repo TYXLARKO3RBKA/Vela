@@ -16,7 +16,7 @@ public final class App extends Application {
     static final String[] RESOLVERS={"Cloudflare","Quad9","Google"};
     static final String PROBE="https://connectivitycheck.gstatic.com/generate_204";
     static final String[] THEMES={"Как в системе","Светлая","Тёмная"};
-    static final String[] PALETTES={"Лёд","Мята","Сирень","Из обоев","Пион","Свои цвета","Хвоя","Янтарь","Океан","Коралл","Графит","Индиго"};
+    static final String[] PALETTES={"Лёд","Мята","Сирень","Из обоев","Пион","Свои цвета","Хвоя","Янтарь","Океан","Коралл","Графит","Индиго","Под фото"};
     static final int OFF=0, STARTING=1, VERIFY=2, ON=3, UNREACHABLE=4, STOPPING=5, HOLD=6, PAUSED=7;
     final Weather weather=new Weather();
     final CityStore city=new CityStore();

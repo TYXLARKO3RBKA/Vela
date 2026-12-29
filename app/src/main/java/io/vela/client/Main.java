@@ -16,6 +16,7 @@ public final class Main extends Design {
     private ScrollView scroll;
     private TextView freshness;
     private Welcome welcome;
+    private Mate mate;
     private Power power,refreshKey,pingKey,floating;
     private LinearLayout serverPage,settingsPage,nav;
     private final String[] tabs={"Подключение","Серверы","Настройки"};
@@ -108,6 +109,7 @@ public final class Main extends Design {
         syncSnow();syncBack();
         app.showingTraffic=resumed&&!sealed&&(tab==0&&(element("stats")||element("graph"))||back!=null&&back.traffic());
         scheduleClock();
+        if(mate!=null)mate.allowMotion(resumed&&!sealed&&tab==0&&focused&&!saving);
         if(welcome==null)return;
         int scene=app.prefs.getInt("scene",0);
         boolean visible=resumed&&!sealed&&tab==0&&element("landscape");
@@ -211,12 +213,14 @@ public final class Main extends Design {
     boolean minimal(){return app.prefs.getBoolean("minimal",false);}
     @Override boolean minimalMode(){return minimal();}
     boolean element(String name){
-        if(minimal()||app.lite()&&(name.equals("landscape")||name.equals("graph")))return false;
+        if(minimal()||app.lite()&&(name.equals("landscape")||name.equals("mate")||name.equals("graph")))return false;
         Map<String,Board.Spot> free=layout();
         if(free!=null)return name.equals("actions")?free.get("refresh").shown||free.get("ping").shown:free.get(name).shown;
         return configured(name);
     }
     private boolean configured(String name){
+        // On a low screen the sailor would push the button down, so there he has to be asked for.
+        if(name.equals("mate"))return app.prefs.getBoolean((simple()?"easy.":"full.")+name,getResources().getConfiguration().screenHeightDp>=760);
         return app.prefs.getBoolean((simple()?"easy.":"full.")+name,name.equals("landscape")||!simple());
     }
     private void freeHiddenViews(){
@@ -250,6 +254,20 @@ public final class Main extends Design {
         String text=app.prefs.getString(boardKey(),"");
         if(!text.equals(layoutText)){layoutText=text;layoutRead=Board.read(text);}
         return layoutRead;
+    }
+    @Override boolean mateShown(){Map<String,Board.Spot> own=layout();return own!=null?own.get("mate").shown:configured("mate");}
+    /** In an own layout the sailor stands at the top and everything else moves down. */
+    @Override void showMate(boolean on){
+        Map<String,Board.Spot> own=Board.read(app.prefs.getString(boardKey(),""));
+        SharedPreferences.Editor e=app.prefs.edit().putBoolean((simple()?"easy.":"full.")+"mate",on);
+        if(own!=null&&own.get("mate").shown!=on){
+            Board.Spot he=own.get("mate");int most=0,least=Board.DEEP,room=72+Board.GAP;he.shown=on;he.w=he.h=0;he.x=500;he.y=0;he.size=100;
+            for(Map.Entry<String,Board.Spot> p:own.entrySet())if(!p.getKey().equals("mate")){most=Math.max(most,p.getValue().y);if(p.getValue().shown)least=Math.min(least,p.getValue().y);}
+            int move=on?Math.min(room,Board.DEEP-most):-Math.min(room,least);
+            for(Map.Entry<String,Board.Spot> p:own.entrySet())if(!p.getKey().equals("mate"))p.getValue().y=Math.max(0,p.getValue().y+move);
+            e.putString(boardKey(),Board.write(own));
+        }
+        e.apply();
     }
     @Override void arrange(){
         if(arranging)return;
@@ -299,10 +317,11 @@ public final class Main extends Design {
         TextView hide=label("Скрыть",14,a.primary,true);hide.setGravity(CENTER);hide.setBackground(a.ripple(a.tint,20));
         action(hide,"Скрыть блок",()->{if(chosen!=null&&!chosen.equals("power")){draft.get(chosen).shown=false;chosen=null;redraw();}});
         add(head,hide,84,38);fill(tools,head);toolLine=head;
-        toolShape=row();TextView[] forms=new TextView[Power.SHAPES.length];
-        for(int i=0;i<forms.length;i++){
-            int n=i;TextView t=forms[i]=label(Power.SHAPES[i],13,a.ink,true);t.setGravity(CENTER);fit(t,9,13);pad(t,4,0,4,0);
-            action(t,tr("Форма кнопки")+" · "+tr(Power.SHAPES[i]),()->reshape(n));if(i>0)space(toolShape,5);add(toolShape,t,0,36,1);
+        toolShape=col();toolForms=new TextView[Power.SHAPES.length];LinearLayout forms=null;
+        for(int i=0;i<toolForms.length;i++){
+            if(i%4==0){if(i>0)space(toolShape,5);forms=row();fill(toolShape,forms);}
+            int n=i;TextView t=toolForms[i]=label(Power.SHAPES[i],13,a.ink,true);t.setGravity(CENTER);fit(t,9,13);pad(t,4,0,4,0);
+            action(t,tr("Форма кнопки")+" · "+tr(Power.SHAPES[i]),()->reshape(n));if(i%4>0)space(forms,5);add(forms,t,0,36,1);
         }
         fill(tools,toolShape);
         toolWide=scale("Ширина",v->board.stretch(chosen,v,Math.max(1,sizeNow()[1])));toolHigh=scale("Высота",v->board.stretch(chosen,Math.max(1,sizeNow()[0]),v));
@@ -348,6 +367,7 @@ public final class Main extends Design {
     private int shapeDraft;
     private String shapeKey(){return (simple()?"easy.":"full.")+"shape";}
     private LinearLayout toolShape;
+    private TextView[] toolForms;
     private SeekBar toolWide,toolHigh;
     private Map<String,Integer> naturalSizes(){
         Map<String,Integer> m=new HashMap<>();m.put(Board.ROOM,room());
@@ -364,7 +384,7 @@ public final class Main extends Design {
         ((View)toolWide.getParent()).setVisibility(some?View.VISIBLE:View.GONE);((View)toolHigh.getParent()).setVisibility(some?View.VISIBLE:View.GONE);
         toolShape.setVisibility(some&&chosen.equals("power")?View.VISIBLE:View.GONE);
         for(int i=0;i<Power.SHAPES.length;i++){
-            TextView t=(TextView)toolShape.getChildAt(i*2);boolean on=shapeDraft==i;
+            TextView t=toolForms[i];boolean on=shapeDraft==i;
             t.setSelected(on);t.setBackground(a.ripple(on?a.primary:a.tint,18));t.setTextColor(on?a.onPrimary:a.ink);
         }
         if(some){
@@ -402,6 +422,7 @@ public final class Main extends Design {
         LinearLayout notes=col();hint=text("",14,a.bad,false);noteBox();fill(notes,hint);((LinearLayout.LayoutParams)hint.getLayoutParams()).bottomMargin=d(Board.GAP);news=col();fill(notes,news);
         board.notice(notes);
         if(welcome!=null)board.put("landscape",welcome,F,compact?128:147);
+        if(mate!=null)board.put("mate",mate,F,72);
         refreshKey=new Power(a,"refresh");pingKey=new Power(a,"ping");power=new Power(a);
         action(refreshKey,"Обновить подписку",this::refresh);
         action(pingKey,"Проверить пинг",()->{if(app.data.hasUsable())measureAll();else addPanel();});
@@ -584,8 +605,8 @@ public final class Main extends Design {
     void layoutPanel(){
         Sheet s=new Sheet("Настроить экран");
         String prefix=simple()?"easy.":"full.";
-        String[] keys={"landscape","actions","stats","graph"};
-        String[] labels={"Горы и часы","Обновить и проверить пинг","Пинг и трафик","График скорости"};
+        String[] keys={"landscape","mate","actions","stats","graph"};
+        String[] labels={"Горы и часы","Морячок","Обновить и проверить пинг","Пинг и трафик","График скорости"};
         Switch[] switches=new Switch[keys.length];
         s.group(simple()?"Простой":"Полный");
         boolean own=layout()!=null;
@@ -593,14 +614,14 @@ public final class Main extends Design {
         s.item("edit","Двигать блоки","Поставь каждую кнопку куда удобно",this::arrange);
         if(own)s.item("refresh","Обычное расположение","Блоки снова встанут по порядку",()->{app.prefs.edit().remove(boardKey()).apply();applyLayout();});
         for(int i=0;i<keys.length&&!own;i++){
-            Switch sw=switches[i]=new Switch(this);sw.setText(tr(labels[i]));sw.setTextColor(a.ink);
+            Switch sw=switches[i]=Fonts.on(new Switch(this));sw.setText(tr(labels[i]));sw.setTextColor(a.ink);
             sw.setTextSize(16);sw.setChecked(configured(keys[i]));pad(sw,8,0,8,0);add(s.body,sw,F,50);
         }
         if(app.lite())s.note("Горы и график появятся после выхода из лёгкого режима.");
         s.group("Форма кнопки");
         String[] names=Power.SHAPES;
         int[] shape={app.prefs.getInt(prefix+"shape",0)};
-        LinearLayout row=row();TextView[] buttons=new TextView[names.length];
+        LinearLayout[] lines={row(),row()};TextView[] buttons=new TextView[names.length];
         Runnable paint=()->{
             for(int i=0;i<names.length;i++){
                 TextView t=buttons[i];boolean on=shape[0]==i;
@@ -609,9 +630,9 @@ public final class Main extends Design {
         };
         for(int i=0;i<names.length;i++){
             int k=i;TextView t=buttons[i]=label(names[i],15,a.ink,true);t.setGravity(CENTER);fit(t,10,15);pad(t,4,0,4,0);
-            action(t,null,()->{shape[0]=k;paint.run();});if(i>0)space(row,5);add(row,t,0,46,1);
+            action(t,null,()->{shape[0]=k;paint.run();});LinearLayout row=lines[i/4];if(i%4>0)space(row,5);add(row,t,0,46,1);
         }
-        paint.run();fill(s.body,row);
+        paint.run();fill(s.body,lines[0]);space(s.body,5);fill(s.body,lines[1]);
         s.submit("Сохранить",()->{
             SharedPreferences.Editor edit=app.prefs.edit().putInt(prefix+"shape",shape[0]);
             for(int i=0;i<keys.length&&!own;i++)edit.putBoolean(prefix+keys[i],switches[i].isChecked());
@@ -752,7 +773,7 @@ public final class Main extends Design {
         root.addView(page,new FrameLayout.LayoutParams(F,F,Gravity.CENTER_HORIZONTAL));
         LinearLayout bar=topBar=row();pad(bar,21,0,17,0);
         add(bar,a.icon("logo",a.primary,29),30,36);space(bar,9);
-        TextView logo=label("Vela",27,a.ink,true);logo.setTypeface(Typeface.create(Typeface.DEFAULT,900,false));logo.setLetterSpacing(-.04f);add(bar,logo,W,W);spring(bar);
+        TextView logo=label("Vela",27,a.ink,true);logo.setTypeface(Fonts.bold(900));logo.setLetterSpacing(-.04f);add(bar,logo,W,W);spring(bar);
         add(bar,circle("palette","Режим Vela",a.primary,a.card,this::modePanel),44,44);space(bar,6);
         add(bar,circle("shield","Защита при обрыве",a.primary,a.card,this::guardPanel),44,44);space(bar,6);
         add(bar,circle("plus","Добавить",a.onPrimary,a.primary,this::addPanel),44,44);
@@ -1123,6 +1144,7 @@ public final class Main extends Design {
         if(choose&&app.data.hasUsable())btn="Выбрать сервер";
         if(!off&&app.alwaysOn)btn="Настройки постоянного VPN";
         btn=tr(btn);power.show(state,btn,!app.busy&&state!=App.STOPPING);floating.show(state,btn,!app.busy&&state!=App.STOPPING);
+        if(mate!=null){mate.show(state);mate.setContentDescription(tr(Mate.words(mate.mood())));}
         serverChip.setEnabled(!app.busy);power.caption(title.getText().toString(),subtitle.getText().toString());
         String msg=state==App.PAUSED?"VPN на паузе. Трафик идёт напрямую. Нажми, чтобы посмотреть оставшееся время.":state==App.HOLD?"VPN удерживает трафик. Восстанавливаем соединение. Нажми для диагностики.":failed?"VPN включён, но проверка не прошла. Нажми для диагностики.":app.lastError;
         if(msg.isEmpty()&&app.data.current()!=null&&app.data.current().p.plain)msg="VLESS · Канал до сервера не зашифрован";
@@ -1136,6 +1158,8 @@ public final class Main extends Design {
         graph=null;news=null;newsKey="";board=null;blocks.clear();
         body.removeAllViews();resetServers();valuePing=freshness=rx=tx=null;renderedRx=renderedTx=-1;
         boolean compact=getResources().getConfiguration().screenHeightDp<710;
+        mate=element("mate")||arranging&&!app.lite()&&!minimal()?new Mate(a):null;
+        if(mate!=null){action(mate,Mate.words(mate.mood()),mate::pet);mate.setOnLongClickListener(v->{matePanel();return true;});mate.show(app.state);}
         if(welcome!=null)welcome.play(false);
         welcome=element("landscape")||arranging&&!app.lite()&&!minimal()?new Welcome(a):null;
         syncClip();
@@ -1152,7 +1176,8 @@ public final class Main extends Design {
             TextView word=label("Vela",19,papered()?a.ink:a.primary,true);word.setGravity(CENTER);
             add(body,word,F,36);space(body,18);
         }else if(welcome!=null){add(body,welcome,F,compact?128:147);blocks.put("landscape",welcome);}
-        else space(body,compact?12:38);
+        else space(body,compact||mate!=null?12:38);
+        if(mate!=null){if(welcome!=null)space(body,6);add(body,mate,F,64);blocks.put("mate",mate);}
         heroButtons(compact);
         title=stateTitle();
         add(body,title,F,35);if(power.flat()&&!minimal())title.setVisibility(View.GONE);
@@ -1195,7 +1220,7 @@ public final class Main extends Design {
     }
     private TextView stateTitle(){
         TextView t=label("",26,a.ink,true);
-        t.setTypeface(Typeface.create(Typeface.DEFAULT,900,false));
+        t.setTypeface(Fonts.bold(900));
         t.setGravity(CENTER);t.setLetterSpacing(-.032f);fit(t,17,26);
         t.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         blocks.put("status",t);return t;
@@ -1316,7 +1341,7 @@ public final class Main extends Design {
     }
     private void buildServers(LinearLayout body){
         LinearLayout headline=row();pad(headline,6,0,0,0);
-        TextView heading=label("Серверы",21,a.ink,true);heading.setTypeface(Typeface.create(Typeface.DEFAULT,800,false));heading.setGravity(MID);fit(heading,16,21);add(headline,heading,W,48);
+        TextView heading=label("Серверы",21,a.ink,true);heading.setTypeface(Fonts.bold(800));heading.setGravity(MID);fit(heading,16,21);add(headline,heading,W,48);
         space(headline,7);TextView count=label(String.valueOf(app.data.entries.size()),13,a.muted,true);count.setGravity(CENTER);
         count.setBackground(a.round(a.tint,16));pad(count,8,0,8,0);count.setMinimumWidth(d(26));add(headline,count,W,26);
         spring(headline);add(headline,circle("globe","Карта серверов",a.primary,a.tint,this::atlas),39,39);space(headline,6);
@@ -1351,7 +1376,7 @@ public final class Main extends Design {
         View arrow=a.icon("next",a.primary,21);arrow.setRotation(folded?0:90);
         add(toggle,arrow,24,24);space(toggle,7);
         TextView title=label(group.title,16,a.primary,true);title.setGravity(MID);
-        title.setTypeface(Typeface.create(Typeface.DEFAULT,700,false));
+        title.setTypeface(Fonts.bold(700));
         title.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
         add(toggle,title,0,36,1);space(toggle,6);
         TextView count=label(String.valueOf(group.servers.size()),13,selected?a.onPrimary:a.primary,true);
@@ -1404,7 +1429,7 @@ public final class Main extends Design {
     }
     private void empty(){
         space(body,24);
-        TextView t=text("Быстрый импорт",21,a.ink,true);t.setTypeface(Typeface.create(Typeface.DEFAULT,800,false));pad(t,5,0,0,0);fill(body,t);space(body,14);
+        TextView t=text("Быстрый импорт",21,a.ink,true);t.setTypeface(Fonts.bold(800));pad(t,5,0,0,0);fill(body,t);space(body,14);
         LinearLayout options=row();
         tile(options,"paste","Из буфера",this::paste);space(options,9);
         tile(options,"qr","QR-код",this::cameraScan);space(options,9);

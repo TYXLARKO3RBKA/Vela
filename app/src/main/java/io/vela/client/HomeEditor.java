@@ -139,7 +139,7 @@ abstract class HomeEditor extends Panels {
                 LinearLayout line=row();space(body,9);
                 EditText nick=field("Твой ник",draft.nickname,24,v->draft.nickname=v);
                 add(line,nick,0,50,1);space(line,10);
-                Switch show=new Switch(HomeEditor.this);show.setText("Ник  ");show.setTextColor(a.ink);
+                Switch show=Fonts.on(new Switch(HomeEditor.this));show.setText("Ник  ");show.setTextColor(a.ink);
                 show.setChecked(!draft.hideName);show.setContentDescription("Показывать ник");
                 show.setOnCheckedChangeListener((b,v)->{draft.hideName=!v;repaint();});
                 add(line,show,W,48);fill(body,line);

@@ -579,7 +579,7 @@ abstract class Panels extends Features {
         Sheet p=new Sheet(title);
         if(key.equals("dns"))p.note("Android отправляет DNS-запросы через туннель. Выбор применится при следующем подключении.");
         for(int i=0;i<names.length;i++){
-            int v=i;if(key.equals("palette") && i==3 && Build.VERSION.SDK_INT<31)continue;
+            int v=i;if(key.equals("palette")&&(i==3&&Build.VERSION.SDK_INT<31||i==Art.PAPER&&!app.prefs.contains(Art.SEED)))continue;
             p.item(icon,names[i],key.equals("dns")?App.DNS[i]:null,a.primary,
                     Tuning.number(app.prefs,key,0,names.length-1,key.equals("palette")?4:0)==v?"check":null,()->{
                 app.prefs.edit().putInt(key,v).apply();
@@ -667,7 +667,7 @@ abstract class Panels extends Features {
                 if(!p.dialog.isShowing())return;
                 items.removeAllViews();
                 for(String id:names){
-                    CheckBox box=new CheckBox(this);box.setText(labels.get(id));box.setTextSize(15);box.setTextColor(a.ink);
+                    CheckBox box=Fonts.on(new CheckBox(this));box.setText(labels.get(id));box.setTextSize(15);box.setTextColor(a.ink);
                     box.setButtonTintList(android.content.res.ColorStateList.valueOf(a.primary));box.setChecked(excluded.contains(id));
                     box.setOnCheckedChangeListener((btn,checked)->{if(checked)excluded.add(id);else excluded.remove(id);});
                     pad(box,12,4,0,4);box.setMinimumHeight(d(48));fill(items,box);
@@ -688,12 +688,12 @@ abstract class Panels extends Features {
     }
     void about(){
         Sheet p=new Sheet("О Vela");
-        p.note("Версия 5.0.4 · Android · Xray-core 26.12.22 · sing-box 1.14.11-vela.1\n\nVela работает с твоими серверами. Ключи и подписки хранятся на устройстве в зашифрованном виде. Приложение не содержит рекламы и аналитики.");
+        p.note("Версия 5.1.0 · Android · Xray-core 26.12.22 · sing-box 1.14.11-vela.1\n\nVela работает с твоими серверами. Ключи и подписки хранятся на устройстве в зашифрованном виде. Приложение не содержит рекламы и аналитики.");
         fill(p.body,new SupportCard(this));space(p.body,16);
         p.note("Пинг показывает время HTTPS-запроса через сервер. В режиме строгой приватности проверка запускается вручную. Ошибка проверки не всегда означает, что VPN не работает.");
         p.note("Счётчики за сеанс приблизительные. Они включают запросы проверки. Чтобы блокировать трафик даже при остановке приложения, включи системную защиту в разделе «Защита при обрыве».");
         p.note("Компоненты с открытым кодом");
-        for(String file:new String[]{"NOTICE.txt","sing-box.txt","LGPL-3","GPL-3","MPL-2.0","Apache-2.0"})p.item("file",file,null,()->{
+        for(String file:new String[]{"NOTICE.txt","sing-box.txt","LGPL-3","GPL-3","MPL-2.0","Apache-2.0","OFL-nunito.txt","OFL-pixel.txt","OFL-mono.txt"})p.item("file",file,null,()->{
             try{
                 String s=new String(Profile.read(getAssets().open("notices/"+file),Profile.LIMIT),StandardCharsets.UTF_8);
                 Sheet q=new Sheet(file);q.note(s);q.show();
@@ -1024,7 +1024,7 @@ abstract class Panels extends Features {
             for(String id:found){
                 if(country.group(id)!=g)continue;
                 if(!title){s.group(LocalApps.GROUPS[g]);title=true;}
-                CheckBox box=new CheckBox(this);box.setText(labels.get(id));box.setTextSize(15);box.setTextColor(a.ink);
+                CheckBox box=Fonts.on(new CheckBox(this));box.setText(labels.get(id));box.setTextSize(15);box.setTextColor(a.ink);
                 box.setButtonTintList(android.content.res.ColorStateList.valueOf(a.primary));box.setChecked(ticked.contains(id));
                 box.setOnCheckedChangeListener((btn,checked)->{if(checked)ticked.add(id);else ticked.remove(id);});
                 pad(box,12,4,0,4);box.setMinimumHeight(d(48));fill(s.body,box);
@@ -1560,7 +1560,7 @@ abstract class Panels extends Features {
         p.item("globe","Язык · Language",app.prefs.getBoolean("en",false)?"English":"Русский",()->{
             app.prefs.edit().putBoolean("en",!app.prefs.getBoolean("en",false)).apply();recreate();
         });
-        p.item("info","О приложении","Vela 5.0.4 · Данные и лицензии",this::about);
+        p.item("info","О приложении","Vela 5.1.0 · Данные и лицензии",this::about);
         p.item("palette","Интерфейс","Тема, обои, часы и кнопки",this::stylePanel);
         p.item("ping","Тест скорости","Cloudflare · 5 MiB",this::speedMenu);
         gather(page,a.card);

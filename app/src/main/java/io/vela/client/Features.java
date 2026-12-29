@@ -262,7 +262,7 @@ abstract class Features extends Ui {
         Sheet s=new Sheet(save?"Сохранить копию":"Восстановить копию");
         protectSecret(s.dialog.getWindow());
         s.note(save?"В копии будут ключи защищённых серверов, DNS и правила. Храни пароль отдельно. Без него копию не открыть.":"Текущие профили и правила будут заменены. Автоподключение и автообновление будут выключены. Выбирай только свою копию.");
-        Switch extra=new Switch(this);
+        Switch extra=Fonts.on(new Switch(this));
         extra.setText(tr(save?"Включить ссылки подписок":"Применить DNS и маршруты из копии"));
         extra.setTextSize(15);extra.setTextColor(a.ink);extra.setChecked(false);
         extra.setSaveEnabled(false);extra.setFilterTouchesWhenObscured(true);extra.setMinHeight(d(52));

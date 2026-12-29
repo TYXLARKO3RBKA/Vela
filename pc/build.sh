@@ -2,7 +2,7 @@
 # Portable x64 packages for Linux and Windows. Needs JDK 21, builds both on Linux.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=5.0.4
+version=5.1.0
 bash pc/fetch.sh
 bash pc/compile.sh build/pc/classes
 stamp=2026-01-01T00:00:00Z
@@ -14,7 +14,7 @@ for os in linux windows; do
   cp app/src/main/assets/geo{ip,site}.dat "$dir/"
   cp libs/json.jar libs/zxing.jar third-party/{snakeyaml-2.5,jcodec,jcodec-javase}.jar libs/pc/{types-0.2.0,jwm-0.4.25,skija-shared-0.145.0,skija-$os-x64-0.145.0}.jar "$dir/lib/"
   cp desktop/signatures/$os/cores.* "$dir/"
-  cp third-party/JCodec-LICENSE app/src/main/assets/notices/{Apache-2.0,GPL-3,NOTICE.txt} pc/files/NOTICE-desktop.txt "$dir/licenses/"
+  cp third-party/JCodec-LICENSE app/src/main/assets/notices/{Apache-2.0,GPL-3,NOTICE.txt,OFL-nunito.txt,OFL-pixel.txt,OFL-mono.txt} pc/files/NOTICE-desktop.txt "$dir/licenses/"
   cp pc/files/README.txt "$dir/README.txt"
   box=libs/sing-box-1.14.10-$os-amd64; cp "$box/LICENSE" "$dir/licenses/LICENSE-sing-box"
   work=$(mktemp -d)

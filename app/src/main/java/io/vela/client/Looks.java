@@ -16,13 +16,13 @@ final class Looks {
         "Плитки из стекла и меню-капля","Светлое стекло, часы и плитки","Тёмное красное стекло и полёт сквозь звёзды"};
     /** Numbers of a style with their limits. */
     private static final String[] NUMBERS={"palette","mode","powerMotion","powerTempo",Backdrop.MODE,Backdrop.SPEED,Snowfall.KEY,
-        Effects.CONNECT,Effects.PAGES,Effects.TOUCH,"home.clock","home.dateStyle","home.badge","full.shape","easy.shape",
+        Effects.CONNECT,Effects.PAGES,Effects.TOUCH,"home.clock","home.dateStyle","home.badge","full.shape","easy.shape",Fonts.KEY,Art.CORNERS,
         Glass.ON,Glass.CLEAR,Glass.BLUR,Glass.DOCK,Glass.HAZE,Glass.KEYS,Glass.PANEL,Glass.MATTE};
-    private static final int[] MIN={0,0,0,50,0,20,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+    private static final int[] MIN={0,0,0,50,0,20,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
         MAX={App.PALETTES.length-1,2,Power.MOTIONS.length-1,200,Backdrop.LABELS.length-1,300,Snowfall.LABELS.length-1,
-            Effects.CONNECTS.length-1,Effects.PAGE.length-1,Effects.TOUCHES.length-1,2,2,2,Power.TILE,Power.TILE,1,100,100,1,1,100,100,1};
-    private static final String[] COLORS=new String[ThemeCode.COLORS.length+3];
-    static{System.arraycopy(ThemeCode.COLORS,0,COLORS,0,ThemeCode.COLORS.length);for(int i=0;i<3;i++)COLORS[ThemeCode.COLORS.length+i]="tri"+i;}
+            Effects.CONNECTS.length-1,Effects.PAGE.length-1,Effects.TOUCHES.length-1,2,2,2,Power.SHAPES.length-1,Power.SHAPES.length-1,Fonts.NAMES.length-1,Art.EDGES.length-1,1,100,100,1,1,100,100,1};
+    private static final String[] COLORS=new String[ThemeCode.COLORS.length+4];
+    static{System.arraycopy(ThemeCode.COLORS,0,COLORS,0,ThemeCode.COLORS.length);for(int i=0;i<3;i++)COLORS[ThemeCode.COLORS.length+i]="tri"+i;COLORS[ThemeCode.COLORS.length+3]=Art.SEED;}
     private Looks(){}
 
     private static final class Make {
@@ -99,6 +99,7 @@ final class Looks {
                 out.put(key,v);
             }
         }catch(NumberFormatException e){return null;}
+        if(Integer.valueOf(Art.PAPER).equals(out.get("palette"))&&!out.containsKey(Art.SEED))return null;
         if(Integer.valueOf(5).equals(out.get("palette"))){
             int[] inks=new int[6];for(int i=0;i<6;i++){if(!(out.get("ink"+i) instanceof Integer))return null;inks[i]=(Integer)out.get("ink"+i);}
             if(!Design.readable(inks))return null;

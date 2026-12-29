@@ -19,9 +19,9 @@ final class LookView extends View {
     static int number(Map<String,Object> m,String key){Object v=m.get(key);return v instanceof Integer?(Integer)v:0;}
     /** The usual order of the full mode. */
     private static Map<String,Board.Spot> usual(){
-        int[][] at={{500,0},{500,637},{500,460},{500,555},{500,358},{500,401},{93,207},{907,207},{500,147}};
+        int[][] at={{500,0},{500,0},{500,637},{500,460},{500,555},{500,358},{500,401},{93,207},{907,207},{500,147}};
         Map<String,Board.Spot> m=new LinkedHashMap<>();
-        for(int i=0;i<Board.KEYS.length;i++)m.put(Board.KEYS[i],new Board.Spot(at[i][0],at[i][1],100,!Board.KEYS[i].equals("graph")));
+        for(int i=0;i<Board.KEYS.length;i++)m.put(Board.KEYS[i],new Board.Spot(at[i][0],at[i][1],100,!Board.KEYS[i].equals("graph")&&!Board.KEYS[i].equals("mate")));
         return m;
     }
     private float d(float n){return a.dp(100)/100f*n;}
@@ -72,13 +72,14 @@ final class LookView extends View {
     }
     private void dot(Canvas c,float x,float y,float r,int color){fill(color);c.drawCircle(d(x),d(y),d(r),pen);}
     private void words(Canvas c,String s,float x,float y,float size,int color,boolean middle){
-        fill(color);pen.setTypeface(Ui.MEDIUM);pen.setTextSize(d(size));pen.setTextAlign(middle?Paint.Align.CENTER:Paint.Align.LEFT);c.drawText(s,d(x),d(y),pen);
+        fill(color);pen.setTypeface(Fonts.medium);pen.setTextSize(d(size));pen.setTextAlign(middle?Paint.Align.CENTER:Paint.Align.LEFT);c.drawText(s,d(x),d(y),pen);
     }
     private void flower(Canvas c,float x,float y,float r,int kind,int color){
         fill(color);
         if(kind==1){c.drawCircle(d(x),d(y),d(r),pen);return;}
         if(kind==2){c.drawRoundRect(d(x-r*.9f),d(y-r*.9f),d(x+r*.9f),d(y+r*.9f),d(r*.5f),d(r*.5f),pen);return;}
         path.reset();
+        if(kind>Power.TILE){Power.outline(path,kind);c.save();c.translate(d(x),d(y));c.scale(d(r/79),d(r/79));c.drawPath(path,pen);c.restore();return;}
         for(int i=0;i<=120;i++){double z=i*Math.PI/60,q=r*(1+.06*Math.cos(z*12));float px=d((float)(x+q*Math.cos(z))),py=d((float)(y+q*Math.sin(z)));if(i==0)path.moveTo(px,py);else path.lineTo(px,py);}
         path.close();c.drawPath(path,pen);
     }
@@ -90,7 +91,7 @@ final class LookView extends View {
         for(String key:Board.KEYS){
             Board.Spot p=spots.get(key);if(!p.shown||key.equals("graph")&&!p.tile())continue;
             float x=left+width*p.x/1000f,y=top+p.y,k=p.size/100f;
-            if(p.tile()&&!key.equals("landscape")&&!key.equals("status")&&!key.equals("server")){float w=width*p.w/1000;tile(c,key,x-w/2,y,w,p.h);continue;}
+            if(p.tile()&&!key.equals("mate")&&!key.equals("landscape")&&!key.equals("status")&&!key.equals("server")){float w=width*p.w/1000;tile(c,key,x-w/2,y,w,p.h);continue;}
             switch(key){
                 case "landscape":{
                     float w=width*k,l=x-w/2;box(c,l,y,w,147,28,Art.mix(a.seed,0xff14101f,.45f));
@@ -105,6 +106,10 @@ final class LookView extends View {
                     if(clock==1)words(c,"14:26",l+w-122,y+88,38,light,false);
                     else if(clock==0){words(c,"14",l+w-86,y+66,54,light,false);words(c,"26",l+w-86,y+120,54,Art.mix(light,a.seed,.35f),false);}
                     break;
+                }
+                case "mate":{
+                    box(c,x-width*k/2,y+54,width*k,18,8,Art.mix(a.bg,a.primary,.4f));box(c,x-34,y+44,70,16,8,0xff8b5a3c);box(c,x-20,y+22,22,22,3,a.primary);
+                    path.reset();path.moveTo(d(x+12),d(y+4));path.lineTo(d(x+36),d(y+42));path.lineTo(d(x+12),d(y+42));path.close();fill(Color.WHITE);c.drawPath(path,pen);break;
                 }
                 case "stats":{
                     float w=width*k,l=x-w/2;card(c,l,y,w,78,24,a.card);

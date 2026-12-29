@@ -21,7 +21,6 @@ final class Power extends View {
     private float turn,progress,press;
     private ValueAnimator loop,fade,pressAnim,release;
     private static final android.view.animation.Interpolator EASE=new PathInterpolator(.22f,.75f,.18f,1);
-    private static final Typeface BOLD=Typeface.create(Typeface.DEFAULT,900,false);
     private HomeStyle style;
     private Runnable badgeEdit;
     private boolean badgePress;
@@ -59,25 +58,41 @@ final class Power extends View {
         }
         setClickable(true);setFocusable(true);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
-    static final String[] SHAPES={"Цветок","Круг","Квадрат","Плитка"};
-    static final int TILE=3;
+    static final String[] SHAPES={"Цветок","Круг","Квадрат","Плитка","Штурвал","Капля","Сердце","Звезда"};
+    static final int TILE=3,HELM=4,DROP=5,HEART=6,STAR=7;
+    private int form;
+    /** These shapes have a top, so they sway instead of turning around. */
+    private boolean upright(){return form>=DROP&&form<=STAR;}
     private boolean flat;
     boolean flat(){return flat;}
     /** A flat key fills its whole rectangle, whatever its sides are. */
     void flat(boolean on){if(flat!=on){flat=on;invalidate();}}
     void shape(int n){
-        flower.reset();
+        flower.reset();outline(flower,n);
+        form=n;flat=n==TILE;invalidate();
+    }
+    /** The contour of a button around zero, about 79 in radius. */
+    static void outline(Path flower,int n){
         if(n==1)flower.addCircle(0,0,79,Path.Direction.CW);
         else if(n==2)flower.addRoundRect(-71,-71,71,71,39,39,Path.Direction.CW);
-        else{
+        else if(n==DROP){
+            flower.moveTo(0,-91);flower.cubicTo(9,-88,67,-24,67,19);flower.cubicTo(67,57,37,84,0,84);flower.cubicTo(-37,84,-67,57,-67,19);flower.cubicTo(-67,-24,-9,-88,0,-91);flower.close();
+        }else if(n==HEART){
+            flower.moveTo(0,-54);flower.cubicTo(14,-74,33,-80,48,-78);flower.cubicTo(75,-74,89,-51,86,-25);flower.cubicTo(82,14,34,56,8,78);flower.quadTo(0,84,-8,78);
+            flower.cubicTo(-34,56,-82,14,-86,-25);flower.cubicTo(-89,-51,-75,-74,-48,-78);flower.cubicTo(-33,-80,-14,-74,0,-54);flower.close();
+        }else{
             for(int i=0;i<360;i++){
-                double theta=i*Math.PI/180.0,r=78+4.7*Math.cos(theta*12+.5);
+                double theta=i*Math.PI/180.0,r=n==HELM?66+17*Math.pow((1+Math.cos(theta*8))/2,3):n==STAR?71+14*Math.cos(5*(theta+Math.PI/2)):78+4.7*Math.cos(theta*12+.5);
                 float x=(float)(r*Math.cos(theta)),y=(float)(r*Math.sin(theta));
                 if(i==0)flower.moveTo(x,y);else flower.lineTo(x,y);
             }
             flower.close();
         }
-        flat=n==TILE;invalidate();
+    }
+    /** How far an upright shape leans now. The swing fades when the engine stops. */
+    private float sway(){
+        float part=moving()?1:release!=null&&release.isRunning()?1-release.getAnimatedFraction():0;
+        return (float)Math.sin(turn*Math.PI/180)*9*part;
     }
     private String name="",detail="";
     /** Words on the flat key: the state and the server, or the name of a small key. */
@@ -106,13 +121,13 @@ final class Power extends View {
     /** The rectangular key. Off, it is a card with a round sign. On, the accent flows out of the sign over the whole tile. */
     private void tile(Canvas c){
         float u=a.dp(100)/100f,w=getWidth(),h=getHeight(),W=w/u,H=h/u;if(w<8||h<8)return;
-        boolean main="main".equals(kind);float round=Math.min(27*u,Math.min(w,h)/2),k=1-press*.045f;
+        boolean main="main".equals(kind);float round=Math.min(27*a.curve*u,Math.min(w,h)/2),k=1-press*.045f;
         float text=u*Math.min(1.2f,Math.max(.85f,getResources().getConfiguration().fontScale));
         c.save();c.scale(k,k,w/2,h/2);
         if(face==null){face=a.round(main?a.soft:a.card,27);face.setCallback(this);}
         face.setBounds(0,0,(int)w,(int)h);face.draw(c);
         boolean card=main&&H>=112&&W>=124,line=!card&&W>=(main?148:112);
-        if(!main&&line){brush.setTypeface(Ui.MEDIUM);brush.setTextSize(14.5f*text*.8f);line=brush.measureText(name)<=w-(Math.min(27,Math.min(W,H)*.42f)+34)*u;}
+        if(!main&&line){brush.setTypeface(Fonts.medium);brush.setTextSize(14.5f*text*.8f);line=brush.measureText(name)<=w-(Math.min(27,Math.min(W,H)*.42f)+34)*u;}
         boolean stack=!card&&!line&&!main&&H>=84;
         float disk=main?(card?Math.min(62,H*.39f):Math.min(56,Math.min(W,H)-16)):0,x,y;
         if(card){x=16+disk/2;y=16+disk/2;}else if(line&&main){x=12+disk/2;y=H/2;}else{x=W/2;y=H/2;}
@@ -143,22 +158,22 @@ final class Power extends View {
             c.drawArc(-g,-g*.9f,g,g*1.1f,-46,272,false,brush);c.drawLine(0,-g*1.12f,0,-g*.05f,brush);c.restore();
             if(card){
                 float left=17*u,wide=w-32*u,low=h-17*u;boolean two=!detail.isEmpty()&&H-disk-32>=37;
-                words(c,name,left,two?low-21*text:low-2*u,wide,(W>=190?21:18)*text,BOLD,plateInk,Paint.Align.LEFT);
-                if(two)words(c,detail,left,low-1*u,wide,13.5f*text,Ui.MEDIUM,soft,Paint.Align.LEFT);
+                words(c,name,left,two?low-21*text:low-2*u,wide,(W>=190?21:18)*text,Fonts.heavy,plateInk,Paint.Align.LEFT);
+                if(two)words(c,detail,left,low-1*u,wide,13.5f*text,Fonts.medium,soft,Paint.Align.LEFT);
                 if(style!=null&&style.badge!=2&&W-disk>=92){c.save();c.translate(w-40*u,16*u+disk*.28f*u);c.scale(u*.95f,u*.95f);drawBadge(c,brush,style,state);c.restore();}
             }else if(line){
                 float left=(24+disk)*u,wide=w-left-14*u;boolean two=!detail.isEmpty()&&H>=54;
-                words(c,name,left,y*u+(two?-3*u:6*text),wide,17.5f*text,BOLD,plateInk,Paint.Align.LEFT);
-                if(two)words(c,detail,left,y*u+15*text,wide,13*text,Ui.MEDIUM,soft,Paint.Align.LEFT);
+                words(c,name,left,y*u+(two?-3*u:6*text),wide,17.5f*text,Fonts.heavy,plateInk,Paint.Align.LEFT);
+                if(two)words(c,detail,left,y*u+15*text,wide,13*text,Fonts.medium,soft,Paint.Align.LEFT);
             }
         }else{
-            float icon=Math.min(27,Math.min(W,H)*.42f),need=0;brush.setTypeface(Ui.MEDIUM);brush.setTextSize(14.5f*text);
+            float icon=Math.min(27,Math.min(W,H)*.42f),need=0;brush.setTypeface(Fonts.medium);brush.setTextSize(14.5f*text);
             if(line){need=Math.min(brush.measureText(name),w-(icon+34)*u);x=(w-need)/2/u-5;}
             if(stack)y=H/2-11;
             c.save();c.translate(x*u,y*u);float z=icon*u/90;c.scale(z,z);if(moving()&&motion!=4&&"refresh".equals(kind))c.rotate(turn);
             brush.setStyle(Paint.Style.STROKE);brush.setStrokeCap(Paint.Cap.ROUND);brush.setStrokeJoin(Paint.Join.ROUND);brush.setStrokeWidth(9.5f);brush.setColor(a.primary);glyph(c);c.restore();
-            if(line)words(c,name,x*u+(icon/2+8)*u,y*u+5.2f*text,need+2,14.5f*text,Ui.MEDIUM,a.ink,Paint.Align.LEFT);
-            else if(stack)words(c,name,w/2,y*u+(icon/2+20)*u,w-14*u,13*text,Ui.MEDIUM,a.ink,Paint.Align.CENTER);
+            if(line)words(c,name,x*u+(icon/2+8)*u,y*u+5.2f*text,need+2,14.5f*text,Fonts.medium,a.ink,Paint.Align.LEFT);
+            else if(stack)words(c,name,w/2,y*u+(icon/2+20)*u,w-14*u,13*text,Fonts.medium,a.ink,Paint.Align.CENTER);
         }
         brush.setTextAlign(Paint.Align.LEFT);c.restore();
     }
@@ -196,7 +211,7 @@ final class Power extends View {
     @Override public boolean performClick(){
         if(!isEnabled())return false;
         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-        if(animateNow()&&!moving())settle(69,480);
+        if(animateNow()&&!moving()){if(upright())turn=0;settle(upright()?180:69,480);}
         return super.performClick();
     }
     @Override public boolean onTouchEvent(MotionEvent event){
@@ -301,7 +316,7 @@ final class Power extends View {
             c.restore();
         }
         if(movingEffect&&motion==3)k*=.96f+.065f*wave;
-        c.save();c.scale(k,k);if(motion==0)c.rotate(turn);
+        c.save();c.scale(k,k);if(upright()){if(motion!=4)c.rotate(sway());}else if(motion==0)c.rotate(turn);
         int base=small?Art.mix(a.soft,a.card,.17f):Art.mix(idle,active,progress);
         int mark=a.peony?Art.mix(powerInk,a.dark?0xff3e1a36:WHITE,progress):Art.foreground(base);
         brush.setColor(isEnabled()||moving()?base:Art.mix(base,a.bg,.28f));if(small&&a.glass!=null)brush.setAlpha(a.dark?178:205);
@@ -311,14 +326,17 @@ final class Power extends View {
             if(shineOn==null)shineOn=new LinearGradient(-50,-79,50,79,new int[]{0x96ffffff,0x18ffffff,0x18ffffff,0x52ffffff},new float[]{0,.4f,.68f,1},Shader.TileMode.CLAMP);
             brush.setStyle(Paint.Style.STROKE);brush.setStrokeWidth(small?2.4f:1.7f);brush.setColor(0xffffffff);brush.setShader(shineOn);c.drawPath(flower,brush);brush.setShader(null);brush.setStyle(Paint.Style.FILL);
         }
+        if(form==HELM){
+            brush.setStyle(Paint.Style.STROKE);brush.setStrokeWidth(3.4f);brush.setColor(mark);brush.setAlpha(80);c.drawCircle(0,0,55,brush);brush.setAlpha(255);brush.setStyle(Paint.Style.FILL);
+        }
         // This short arc follows the lobes while the engine is working.
         if(moving()&&(motion==0||motion==4)){
             brush.setColor(Art.mix(base,powerInk,.73f));brush.setStyle(Paint.Style.STROKE);
             brush.setStrokeWidth(3.2f);brush.setStrokeCap(Paint.Cap.ROUND);
-            c.drawArc(-63,-63,63,63,-100,87,false,brush);
+            float arc=form>=HELM?48:63;c.drawArc(-arc,-arc,arc,arc,-100,87,false,brush);
         }
         c.restore();
-        c.save();c.scale(k,k);
+        c.save();c.scale(k,k);if(form==DROP)c.translate(0,14);else if(form==HEART)c.translate(0,-7);
         brush.setColor(mark);
         if(small){
             brush.setColor(a.primary);brush.setStyle(Paint.Style.STROKE);brush.setStrokeCap(Paint.Cap.ROUND);brush.setStrokeJoin(Paint.Join.ROUND);brush.setStrokeWidth(10);
@@ -338,7 +356,7 @@ final class Power extends View {
         brush.setStyle(Paint.Style.FILL);brush.setColor(bg);
         c.drawRoundRect(-26,-13,26,13,16,16,brush);
         brush.setColor(warning?Art.foreground(bg):style.color(on?HomeStyle.ON_INK:HomeStyle.OFF_INK));
-        brush.setTextAlign(Paint.Align.CENTER);brush.setTypeface(BOLD);brush.setTextSize(13.5f);
+        brush.setTextAlign(Paint.Align.CENTER);brush.setTypeface(Fonts.heavy);brush.setTextSize(13.5f);
         String badge=style.status(state);
         float width=brush.measureText(badge);if(width>42)brush.setTextSize(13.5f*42/width);
         c.drawText(badge,0,-.5f*(brush.ascent()+brush.descent()),brush);

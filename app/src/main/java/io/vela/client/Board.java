@@ -8,11 +8,11 @@ import java.util.*;
 /** The home screen with blocks where the user put them. While editing, a finger moves blocks instead of pressing them. */
 final class Board extends ViewGroup {
     /** Drawing order: the power button is always on top, so nothing can cover it. */
-    static final String[] KEYS={"landscape","graph","stats","list","status","server","refresh","ping","power"};
-    static final String[] NAMES={"Горы и часы","График скорости","Пинг и трафик","Список серверов","Состояние","Выбранный сервер","Обновить подписку","Проверить пинг","Кнопка VPN"};
+    static final String[] KEYS={"landscape","mate","graph","stats","list","status","server","refresh","ping","power"};
+    static final String[] NAMES={"Горы и часы","Морячок","График скорости","Пинг и трафик","Список серверов","Состояние","Выбранный сервер","Обновить подписку","Проверить пинг","Кнопка VPN"};
     /** For the narrow buttons that bring a hidden block back. */
-    static final String[] SHORT={"Часы","График","Трафик","Серверы","Статус","Сервер","Обновить","Пинг","VPN"};
-    private static final List<String> WIDE=Arrays.asList("landscape","graph","stats","list","status");
+    static final String[] SHORT={"Часы","Морячок","График","Трафик","Серверы","Статус","Сервер","Обновить","Пинг","VPN"};
+    private static final List<String> WIDE=Arrays.asList("landscape","mate","graph","stats","list","status");
     static final int DEEP=4000;
     static String name(String key){int i=Arrays.asList(KEYS).indexOf(key);return i<0?"":NAMES[i];}
     /** Wide blocks change their width, the others change their scale. */
@@ -20,7 +20,7 @@ final class Board extends ViewGroup {
     static int least(String key){return wide(key)?key.equals("graph")||key.equals("status")?40:55:key.equals("power")?60:70;}
     static int most(String key){return wide(key)?100:key.equals("power")?160:150;}
     /** Limits of a stretched block: width in thousandths of the board, height in dp. The order is that of KEYS. */
-    private static final int[][] RANGE={{450,96,340},{280,60,320},{200,56,460},{330,52,640},{250,28,130},{300,38,96},{120,46,320},{120,46,320},{140,54,440}};
+    private static final int[][] RANGE={{450,96,340},{240,48,240},{280,60,320},{200,56,460},{330,52,640},{250,28,130},{300,38,96},{120,46,320},{120,46,320},{140,54,440}};
     static int[] range(String key){return RANGE[Arrays.asList(KEYS).indexOf(key)];}
     /** Space between blocks that lie side by side, in dp. */
     static final int GAP=10;
@@ -36,7 +36,8 @@ final class Board extends ViewGroup {
     static String write(Map<String,Spot> spots){
         StringBuilder s=new StringBuilder();
         for(String key:KEYS){
-            Spot p=spots.get(key);if(p==null)continue;
+            // Older versions do not know the sailor, so a hidden one is not written.
+            Spot p=spots.get(key);if(p==null||key.equals("mate")&&!p.shown)continue;
             if(s.length()>0)s.append(';');
             s.append(key).append(':').append(p.x).append(',').append(p.y).append(',').append(p.size).append(',').append(p.shown?1:0);
             if(p.tile())s.append(',').append(p.w).append(',').append(p.h);
@@ -55,6 +56,10 @@ final class Board extends ViewGroup {
                 limit(Integer.parseInt(m.group(4)),least(key),most(key)),key.equals("power")||m.group(5).equals("1")));
             if(m.group(6)!=null){int[] r=range(key);out.get(key).tile(limit(Integer.parseInt(m.group(6)),r[0],1000),limit(Integer.parseInt(m.group(7)),r[1],r[2]));}
         }
+        if(!out.containsKey("mate")){
+            int low=0;for(Spot p:out.values())low=Math.max(low,p.y);
+            out.put("mate",new Spot(500,limit(low,0,DEEP),100,false));
+        }
         return out.size()==KEYS.length?out:null;
     }
     static int limit(int v,int lo,int hi){return Math.max(lo,Math.min(hi,v));}
@@ -67,7 +72,7 @@ final class Board extends ViewGroup {
     /** Ready layouts. The fifth and the sixth belong to ready styles: the button with the server only, and the usual order without the graph. {@code high} holds the natural height of every block in dp. */
     static Map<String,Spot> preset(int kind,Map<String,Integer> high){
         Map<String,Spot> m=new LinkedHashMap<>();
-        for(String key:KEYS)m.put(key,new Spot(500,0,100,true));
+        for(String key:KEYS)m.put(key,new Spot(500,0,100,!key.equals("mate")));
         int[] y={0};
         class Flow {
             int h(String key){Integer v=high.get(key);return v==null||v<=0?60:v;}
