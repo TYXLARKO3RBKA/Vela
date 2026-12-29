@@ -20,13 +20,13 @@ Start-Sleep 1;Shot 'win-1-off'
 $s=Vela '--status';"status: $s";Check 'the second start talks to the first' ($s.Length -gt 0)
 "on: $(Vela '--on')";for($i=0;$i -lt 60;$i++){Start-Sleep 1;if((Get-NetAdapter vela0 -ErrorAction SilentlyContinue).Status -eq 'Up'){break}}
 Start-Sleep 6;"status: $(Vela '--status')"
-$c=curl.exe -sS -m 20 -o NUL -w '%{http_code}' https://www.gstatic.com/generate_204;Check "web through the window's tunnel ($c)" ($c -eq '204' -and (Get-NetAdapter vela0 -ErrorAction SilentlyContinue).Status -eq 'Up')
+$c=curl.exe -4 -sS -m 20 -o NUL -w '%{http_code}' https://www.gstatic.com/generate_204;Check "web through the window's tunnel ($c)" ($c -eq '204' -and (Get-NetAdapter vela0 -ErrorAction SilentlyContinue).Status -eq 'Up')
 Start-Sleep 2;Shot 'win-2-on'
 # The right button over the list of servers.
 $x=[int]($r.L+($r.Rt-$r.L)*.84);$y=[int]($r.T+($r.B-$r.T)*.42);[void][V.M]::SetCursorPos($x,$y);Start-Sleep -Milliseconds 400;[V.M]::mouse_event(8,0,0,0,0);[V.M]::mouse_event(16,0,0,0,0);Start-Sleep 2;Shot 'win-3-menu'
 "off: $(Vela '--off')";for($i=0;$i -lt 30;$i++){Start-Sleep 1;if(-not (Get-NetAdapter vela0 -ErrorAction SilentlyContinue)){break}}
 Check 'the tunnel is gone' (-not (Get-NetAdapter vela0 -ErrorAction SilentlyContinue))
 "quit: $(Vela '--quit')";Start-Sleep 5;$left=@(Get-Process javaw,xray,sing-box -ErrorAction SilentlyContinue).Count;Check "nothing is left running ($left)" ($left -eq 0)
-$c=curl.exe -sS -m 20 -o NUL -w '%{http_code}' https://www.gstatic.com/generate_204;Check 'the network is back' ($c -eq '204')
+$c=curl.exe -4 -sS -m 20 -o NUL -w '%{http_code}' https://www.gstatic.com/generate_204;Check 'the network is back' ($c -eq '204')
 Get-Process server -ErrorAction SilentlyContinue|Stop-Process -Force
 "window checks failed: $bad";exit $bad

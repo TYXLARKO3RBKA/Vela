@@ -22,9 +22,9 @@ public final class Win {
         t.join(2000);return out.toString().trim();
     }
     static String power(String job)throws Exception{return run(40,Session.power(job).toArray(new String[0]));}
-    /** The interface thread must go on while a program is waited for. */
+    /** The machines of GitHub have no IPv6, so the server there cannot reach such addresses. The interface thread must go on while a program is waited for. */
     static String web(String... more)throws Exception{
-        List<String> c=new ArrayList<>(List.of("curl.exe","-sS","-m","20","-o","NUL","-w","%{http_code}"));c.addAll(List.of(more));c.add("https://www.gstatic.com/generate_204");
+        List<String> c=new ArrayList<>(List.of("curl.exe","-4","-sS","-m","20","-o","NUL","-w","%{http_code}"));c.addAll(List.of(more));c.add("https://www.gstatic.com/generate_204");
         String[] got={null};Thread t=new Thread(()->{try{got[0]=run(30,c.toArray(new String[0]));}catch(Exception e){got[0]=e.toString();}});t.start();
         while(t.isAlive())Checks.turn(50);return got[0];
     }
@@ -42,7 +42,7 @@ public final class Win {
             .put("settings",new JSONObject().put("decryption","none").put("clients",new JSONArray().put(new JSONObject().put("id",id).put("flow","xtls-rprx-vision"))))
             .put("streamSettings",new JSONObject().put("network","tcp").put("security","reality").put("realitySettings",new JSONObject().put("dest","1.1.1.1:443")
                 .put("serverNames",new JSONArray().put("one.one.one.one")).put("privateKey",keys.get(0)).put("shortIds",new JSONArray().put("a1b2c3d4"))));
-        JSONObject cfg=new JSONObject().put("log",new JSONObject().put("loglevel","debug").put("access",log.getPath()).put("error",new File(dir,"error.txt").getPath()))
+        JSONObject cfg=new JSONObject().put("log",new JSONObject().put("loglevel","warning").put("access",log.getPath()).put("error",new File(dir,"error.txt").getPath()))
             .put("inbounds",new JSONArray().put(in)).put("outbounds",new JSONArray().put(new JSONObject().put("protocol","freedom")));
         File file=new File(dir,"server.json");Files.writeString(file.toPath(),cfg.toString());
         server=new ProcessBuilder(exe.getPath(),"run","-c",file.getPath()).redirectErrorStream(true).redirectOutput(new File(dir,"server.txt")).start();Thread.sleep(1500);
@@ -82,6 +82,8 @@ public final class Win {
         Checks.check("whole computer: the tunnel comes up and carries the traffic",()->{
             step(Tunnel.START);until(100,App.ON);System.out.println("     "+wait("Get-NetAdapter vela0|Select Name,Status,InterfaceDescription|Format-List|Out-String").replaceAll("\\s+"," "));
             int before=served();String got=web();if(!got.equals("204"))look();Checks.same("204",got);Checks.yes(served()>before,"the request went past the server");
+            int count=served();String past=wait("& '"+log.getParent()+"\\direct.exe' -4 -sS -m 15 -o NUL -w '%{http_code}' https://1.0.0.1/cdn-cgi/trace");Checks.same("200",past);
+            Checks.yes(!Files.readString(log.toPath()).contains("tcp:1.0.0.1:443"),"a left out program went through the server "+count);
             Checks.yes(wait("(Resolve-DnsName github.com -Type A -DnsOnly|Select -First 1).IPAddress").matches("(?s).*\\d+\\.\\d+.*"),"no names");
             Desk.main.page(0);long end=System.nanoTime()+15_000_000_000L;while(app.rx==0&&System.nanoTime()<end){web();Checks.turn(300);}Checks.yes(app.rx>0,"the counter stands");System.out.println("     rx "+app.rx+" tx "+app.tx);
         });
