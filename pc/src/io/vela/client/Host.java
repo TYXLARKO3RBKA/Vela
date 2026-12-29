@@ -13,6 +13,7 @@ final class Host {
     private Host(){}
     /** True: the whole computer. False: a local proxy without administrator rights. */
     static boolean tun(App app){return app.prefs.getInt(MODE,0)==0;}
+    static boolean everything(App app){return tun(app);}
     static String failure(String usual){String s=failure;failure="";return s.isEmpty()?usual:s;}
     /** These protocols send their own packets, which the tunnel of a computer would catch. */
     static String refuse(App app,Profile p){
@@ -25,7 +26,7 @@ final class Host {
         "Скорость в уведомлении","После перезагрузки и Kill Switch","Режим туннеля","Энергосбережение включено","Энергосбережение выключено");
     static boolean hides(String title){return PHONE.contains(title);}
     /** A firewall rule can hold the traffic only where the helper may set one. */
-    static boolean locked(App app){return tun(app)&&!Session.WINDOWS&&app.prefs.getBoolean(LOCK,false);}
+    static boolean locked(App app){return tun(app)&&app.prefs.getBoolean(LOCK,false);}
     static String state(App app){
         if(!tun(app))return "Режим прокси не защищает от обрыва";
         return locked(app)?"Туннель и блокировка сети":"Туннель без блокировки сети";
@@ -36,6 +37,8 @@ final class Host {
         p.group("Компьютер");
         p.item("globe","Что идёт через Vela",tun(app)?"Весь компьютер":"Прокси · 127.0.0.1:"+ProxyLine.port(app),()->mode(ui));
         p.item("gear","Запуск и фон",Autostart.on()?"Открывается вместе с системой":"Автозапуск, фон и горячие клавиши",()->start(ui));
+        p.item("globe","Незнакомая сеть",Nets.on(app)?"VPN включается сам":"Включать VPN вне своих сетей",()->Nets.panel(ui));
+        p.item("shield","Установка Vela",Place.safe()?"В системной папке, файлы защищены":"В обычной папке. Установить надёжнее",Place.safe()?ui.a.primary:ui.a.bad,"next",()->Place.panel(ui));
         boolean wide=Deck.on(app);
         p.item("tiles","Панель в широком окне","Часы, серверы и скорость на одном экране",ui.a.primary,wide?"check":null,()->{app.prefs.edit().putBoolean(Deck.KEY,!wide).apply();ui.recreate();});
     }
@@ -99,16 +102,17 @@ final class Host {
         s.note("Ядро работает в отдельном процессе. Если оно остановится, туннель удерживает трафик до повторного подключения.");
         if(!tun(app))s.note("Сейчас включён режим прокси. Он не удерживает трафик программ, которые работают напрямую.");
         s.group("Если остановится сама Vela");
-        if(Session.WINDOWS)s.note("В Windows туннель исчезнет вместе с Vela, и трафик пойдёт напрямую. Системной блокировки на этот случай в Vela для Windows нет.");
-        else{
+        {
             boolean on=app.prefs.getBoolean(LOCK,false);
-            s.item("shield","Блокировать сеть без туннеля","Правило nftables на время работы VPN. Если Vela аварийно закроется, интернета не будет до перезагрузки или нового подключения. Исключения и прямые правила при этом не работают",ui.a.primary,on?"check":null,()->{if(off(app))app.prefs.edit().putBoolean(LOCK,!on).apply();again(ui,()->guard(ui));});
+            s.item("shield","Блокировать сеть без туннеля",Session.WINDOWS?"Фильтры Windows на время работы VPN. Если Vela аварийно закроется, интернета не будет до перезагрузки, нового подключения или Unlock.cmd из папки Vela":"Правило nftables на время работы VPN. Если Vela аварийно закроется, интернета не будет до перезагрузки или нового подключения. Исключения и прямые правила при этом не работают",ui.a.primary,on?"check":null,()->{if(off(app))app.prefs.edit().putBoolean(LOCK,!on).apply();again(ui,()->guard(ui));});
         }
         s.show();
     }
-    static boolean deck(Main m){return Deck.fits(m);}
-    static Object deck(Main m,android.widget.LinearLayout body){return new Deck(m,body);}
-    static void tick(Object deck){((Deck)deck).tick();}
-    static void resized(Object deck){((Deck)deck).resized();}
+    /** A home screen that only a computer has. */
+    interface Panel {void tick();void resized();}
+    static boolean deck(Main m){return Desk.small||Deck.fits(m);}
+    static Object deck(Main m,android.widget.LinearLayout body){return Desk.small?new Mini(m,body):new Deck(m,body);}
+    static void tick(Object deck){((Panel)deck).tick();}
+    static void resized(Object deck){((Panel)deck).resized();}
     static void focus(android.view.View v,Art a){}
 }

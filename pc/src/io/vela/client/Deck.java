@@ -11,7 +11,7 @@ import java.nio.file.Files;
 import java.util.*;
 
 /** The home screen of a wide window: one panel of three columns. A narrow window keeps the screen of the phone. */
-final class Deck {
+final class Deck implements Host.Panel {
     static final String KEY="pcDeck";
     static final int WIDE=760,HIGH=400;
     private static final int F=-1,W=-2,MOST=790;
@@ -49,7 +49,7 @@ final class Deck {
     }
     private void column(View v,float weight){m.add(panel,v,0,F,weight);}
     /** The free height comes from the window, so a new height must reach the panel. */
-    void resized(){panel.forceLayout();}
+    @Override public void resized(){panel.forceLayout();}
     private LinearLayout card(int l,int t,int r,int b){LinearLayout c=m.col();c.setBackground(a.round(a.card,24));m.pad(c,l,t,r,b);return c;}
     private TextView word(String s,float size,int color,Typeface face){TextView t=m.label(s,size,color,true);t.setTypeface(face);return t;}
     private static TextView middle(TextView t){t.setGravity(Gravity.CENTER);return t;}
@@ -132,9 +132,9 @@ final class Deck {
         LinearLayout hi=m.row();hi.setBackground(a.ripple(a.card,18));m.pad(hi,14,0,15,0);m.add(hi,a.icon("moon",a.primary,15),16,16);m.space(hi,8);
         hello=m.label("",13,a.ink,true);hello.setGravity(Gravity.CENTER_VERTICAL);m.add(hi,hello,W,pick(34,29));m.action(hi,"Изменить имя",m::editNick);m.add(c,hi,W,pick(34,29));m.space(c,pick(9,3));
         LinearLayout tools=m.row();tools.setGravity(Gravity.CENTER);
-        String[] icons={"server","plus","shield","palette","gear"},names={"Серверы","Добавить","Защита при обрыве","Интерфейс","Настройки"};
-        Runnable[] jobs={()->m.page(1),m::addPanel,m::guardPanel,m::stylePanel,()->m.page(2)};
-        for(int i=0;i<icons.length;i++){if(i>0)m.space(tools,8);m.add(tools,m.circle(icons[i],names[i],m.papered()?a.ink:a.primary,Color.TRANSPARENT,jobs[i]),42,42);}
+        String[] icons={"server","plus","shield","palette","dock","gear"},names={"Серверы","Добавить","Защита при обрыве","Интерфейс","Мини-окно","Настройки"};
+        Runnable[] jobs={()->m.page(1),m::addPanel,m::guardPanel,m::stylePanel,()->Desk.mini(true),()->m.page(2)};
+        for(int i=0;i<icons.length;i++){if(i>0)m.space(tools,low?3:5);m.add(tools,m.circle(icons[i],names[i],m.papered()?a.ink:a.primary,Color.TRANSPARENT,jobs[i]),42,42);}
         m.add(c,tools,F,pick(44,40));return c;
     }
 
@@ -157,7 +157,7 @@ final class Deck {
 
     // ---- What changes while the window is open ---------------------------------
     private static void put(TextView t,String s){if(!s.contentEquals(t.getText()))t.setText(s);}
-    void tick(){
+    @Override public void tick(){
         Vault.Entry e=app.data.current();if(e==null)return;
         boolean running=app.started!=0,en=english();Calendar t=Calendar.getInstance();Locale l=en?Locale.ENGLISH:Locale.forLanguageTag("ru");
         String wait=app.state==App.VERIFY?"…":tr(app.delay(e.id));Long ms=app.ping.get(e.id);
@@ -193,7 +193,7 @@ final class Deck {
     private static String clean(String s){s=s.replaceAll("\\p{Cntrl}","").trim();return s.isEmpty()?"—":s.length()>22?s.substring(0,22):s;}
 
     /** The signs of a player. */
-    private static final class Sign extends View {
+    static final class Sign extends View {
         private String kind;private final int color;private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);private final Path path=new Path();
         Sign(Main m,String kind,int color){super(m);this.kind=kind;this.color=color;}
         void show(String k){if(!k.equals(kind)){kind=k;invalidate();}}

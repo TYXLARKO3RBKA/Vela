@@ -2,7 +2,7 @@
 # Portable x64 packages for Linux and Windows. Needs JDK 21, builds both on Linux.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=5.2.0
+version=5.3.0
 bash pc/fetch.sh
 bash pc/compile.sh build/pc/classes
 stamp=2026-01-01T00:00:00Z
@@ -26,7 +26,7 @@ for os in linux windows; do
   else
     cp "$box/sing-box.exe" "$dir/"; unzip -qo libs/windows-x.zip xray.exe LICENSE wintun.dll LICENSE-Wintun -d "$work"; cp "$work"/{xray.exe,wintun.dll} "$dir/"; cp "$work/LICENSE-Wintun" "$dir/licenses/"
     unzip -qo libs/windows-jre -d "$work"; mv "$work"/jdk-21.0.13.1+2-jre "$dir/runtime"
-    for f in Vela.cmd Install.cmd; do sed 's/$/\r/' pc/files/$f > "$dir/$f"; done; cp build/pc/classes/res/launcher.ico "$dir/vela.ico"
+    for f in Vela.cmd Install.cmd Unlock.cmd install.ps1; do sed -e "s/@VERSION@/$version/" -e 's/$/\r/' pc/files/$f > "$dir/$f"; done; cp build/pc/classes/res/launcher.ico "$dir/vela.ico"
   fi
   cp "$work/LICENSE" "$dir/licenses/LICENSE-Xray"; rm -rf "$work"
   # The program refuses other cores, so the package is checked the same way before it leaves.

@@ -13,9 +13,9 @@ final class Words {
     }
     private static void put(String phone,String own,String english){PC.put(phone,own);ENGLISH.put(own,english);}
     static{
-        put("Версия 5.2.0 · Android · Xray-core 26.12.22 · sing-box 1.14.11-vela.1\n\nVela работает с твоими серверами. Ключи и подписки хранятся на устройстве в зашифрованном виде. Приложение не содержит рекламы и аналитики.",
-            "Версия 5.2.0 · "+(Session.WINDOWS?"Windows":"Linux")+" · Xray-core 26.11.9 · sing-box 1.14.10\n\nVela работает с твоими серверами. Ключи и подписки хранятся на этом компьютере в зашифрованном виде. Программа не содержит рекламы и аналитики.",
-            "Version 5.2.0 · "+(Session.WINDOWS?"Windows":"Linux")+" · Xray-core 26.11.9 · sing-box 1.14.10\n\nVela works with your servers. Keys and subscriptions are stored encrypted on this computer. There are no ads and no analytics.");
+        put("Версия 5.3.0 · Android · Xray-core 26.12.22 · sing-box 1.14.11-vela.1\n\nVela работает с твоими серверами. Ключи и подписки хранятся на устройстве в зашифрованном виде. Приложение не содержит рекламы и аналитики.",
+            "Версия 5.3.0 · "+(Session.WINDOWS?"Windows":"Linux")+" · Xray-core 26.11.9 · sing-box 1.14.10\n\nVela работает с твоими серверами. Ключи и подписки хранятся на этом компьютере в зашифрованном виде. Программа не содержит рекламы и аналитики.",
+            "Version 5.3.0 · "+(Session.WINDOWS?"Windows":"Linux")+" · Xray-core 26.11.9 · sing-box 1.14.10\n\nVela works with your servers. Keys and subscriptions are stored encrypted on this computer. There are no ads and no analytics.");
         put("Лёгкий режим скрывает фон и график на главной, отключает скорость в уведомлении и освобождает закрытые вкладки. Настройки сохраняются.","Лёгкий режим скрывает фон и график на главной и освобождает закрытые вкладки. Настройки сохраняются.","Light mode hides the background and the chart on the home page and frees closed tabs. Settings are kept.");
         put("Android не предоставил идентификатор устройства","Не удалось создать код устройства","Could not create a device code");
         put("Оригинал останется на устройстве","Оригинал останется на месте","The original stays where it is");
@@ -143,7 +143,6 @@ final class Words {
         ENGLISH.put("Ядро работает в отдельном процессе. Если оно остановится, туннель удерживает трафик до повторного подключения.","The core runs in its own process. If it stops, the tunnel holds the traffic until it reconnects.");
         ENGLISH.put("Сейчас включён режим прокси. Он не удерживает трафик программ, которые работают напрямую.","Proxy mode is on. It does not hold the traffic of programs that work directly.");
         ENGLISH.put("Если остановится сама Vela","If Vela itself stops");
-        ENGLISH.put("В Windows туннель исчезнет вместе с Vela, и трафик пойдёт напрямую. Системной блокировки на этот случай в Vela для Windows нет.","On Windows the tunnel disappears with Vela and traffic goes directly. Vela for Windows has no system lock for this case.");
         ENGLISH.put("Блокировать сеть без туннеля","Block the network without the tunnel");
         ENGLISH.put("Правило nftables на время работы VPN. Если Vela аварийно закроется, интернета не будет до перезагрузки или нового подключения. Исключения и прямые правила при этом не работают","An nftables rule while the VPN is on. If Vela crashes, there is no internet until a restart or a new connection. Exclusions and direct rules do not work with it");
         ENGLISH.put("Режим прокси не защищает от обрыва","Proxy mode has no kill switch");
@@ -172,5 +171,36 @@ final class Words {
         ENGLISH.put("выключен","off");
         ENGLISH.put("Свой сервер","Own server");
         ENGLISH.put("Изменить имя","Change the name");
+        ENGLISH.put("Незнакомая сеть","Unknown network");
+        ENGLISH.put("VPN включается сам","The VPN turns on by itself");
+        ENGLISH.put("Включать VPN вне своих сетей","Turn the VPN on outside your networks");
+        ENGLISH.put("Установка Vela","Installation");
+        ENGLISH.put("В системной папке, файлы защищены","In a system folder, files are protected");
+        ENGLISH.put("В обычной папке. Установить надёжнее","In a usual folder. Installing is safer");
+        ENGLISH.put("Мини-окно","Mini window");
+        ENGLISH.put("Большое окно","Big window");
+        ENGLISH.put("Когда компьютер подключается к сети, которой нет в списке своих, Vela сама включает VPN. Если его выключить рукой, до смены сети он не включится. Vela должна работать, хотя бы в фоне.","When the computer joins a network that is not on your list, Vela turns the VPN on. If you turn it off by hand, it stays off until the network changes. Vela has to run, at least in the background.");
+        ENGLISH.put("Включать VPN в незнакомых сетях","Turn the VPN on in unknown networks");
+        ENGLISH.put("Система может спросить пароль","The system may ask for the password");
+        ENGLISH.put("Windows не сказала имя сети","Windows did not tell the network name");
+        ENGLISH.put("Нужен NetworkManager (nmcli)","NetworkManager (nmcli) is needed");
+        ENGLISH.put("Выключать в своей сети","Turn off in your own network");
+        ENGLISH.put("Только если VPN включился по этому правилу","Only if this rule turned it on");
+        ENGLISH.put("Свои сети","Your networks");
+        ENGLISH.put("Нажми, чтобы убрать","Tap to remove");
+        ENGLISH.put("Сейчас ты в этой сети. Добавить в свои","You are in this network now. Add it to yours");
+        ENGLISH.put("Своей считай только сеть с паролем: открытую с таким же именем может создать кто угодно.","Trust only a network with a password: anybody can create an open one with the same name.");
+        ENGLISH.put("Своя сеть","Your network");
+        ENGLISH.put("Vela стоит в системной папке. Другие программы без прав администратора не могут изменить её файлы.","Vela is in a system folder. Programs without administrator rights cannot change its files.");
+        ENGLISH.put("Сейчас Vela лежит в обычной папке. Вредная программа под твоей учётной записью может подменить её файлы и получить права администратора, когда ты включишь VPN.","Vela is in a usual folder. A malicious program of your account could replace its files and get administrator rights when you turn the VPN on.");
+        ENGLISH.put("Установщик скопирует Vela в «Program Files», куда обычные программы писать не могут. Серверы и настройки останутся.","The installer copies Vela to Program Files, where usual programs cannot write. Servers and settings stay.");
+        ENGLISH.put("Установщик скопирует Vela в /opt/vela, куда обычные программы писать не могут. Серверы и настройки останутся.","The installer copies Vela to /opt/vela, where usual programs cannot write. Servers and settings stay.");
+        ENGLISH.put("Установить в систему","Install into the system");
+        ENGLISH.put("Подтверди права администратора","Confirm administrator rights");
+        ENGLISH.put("Установка не завершилась","The installation did not finish");
+        ENGLISH.put("Vela установлена","Vela is installed");
+        ENGLISH.put("Закрой эту Vela и открой новую из меню программ. Старую папку потом можно удалить.","Close this Vela and open the new one from the menu. The old folder can be deleted later.");
+        ENGLISH.put("Закрыть Vela","Close Vela");
+        ENGLISH.put("Фильтры Windows на время работы VPN. Если Vela аварийно закроется, интернета не будет до перезагрузки, нового подключения или Unlock.cmd из папки Vela","Windows filters while the VPN is on. If Vela crashes, there is no internet until a restart, a new connection or Unlock.cmd in the folder of Vela");
     }
 }

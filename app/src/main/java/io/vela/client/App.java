@@ -43,6 +43,29 @@ public final class App extends Application {
     SharedPreferences prefs;
     Vault vault;
     TrafficHistory traffic;
+    Habit habit;
+    /** The code was entered and Vela has not left the screen since. */
+    boolean pass;
+    boolean gated(){return prefs.getBoolean("gate",false)||Pin.on(prefs);}
+    /** Opens an empty Vela or returns to the real one. A running VPN would show that there is a server. */
+    void decoy(boolean on){
+        if(vault.decoy==on)return;
+        if(on&&state!=OFF)startService(new android.content.Intent(this,Tunnel.class).setAction(Tunnel.STOP));
+        vault.decoy=on;clearMeasurements();lastError="";
+        if(on){data=new Vault.Data();locked=false;changed();}else load();
+    }
+    /** Wi-Fi, mobile or another network. The name of the network is not read. */
+    String network(){
+        try{
+            ConnectivityManager cm=getSystemService(ConnectivityManager.class);boolean wifi=false,cell=false;
+            for(Network n:cm.getAllNetworks()){
+                android.net.NetworkCapabilities c=cm.getNetworkCapabilities(n);if(c==null||c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN))continue;
+                wifi|=c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI);cell|=c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR);
+            }
+            return wifi?"w":cell?"c":"e";
+        }catch(RuntimeException e){return "e";}
+    }
+    static int hour(){return java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);}
     Refresh.Run refreshRun;
     volatile Refresh.Run deviceRequest;
     Vault.Data data=new Vault.Data();
@@ -61,6 +84,7 @@ public final class App extends Application {
         prefs=getSharedPreferences("appearance",MODE_PRIVATE);
         if(prefs.contains("widgetKey"))prefs.edit().remove("widgetKey").apply();
         vault=new Vault(this);
+        habit=new Habit(prefs);
         traffic=new TrafficHistory(this);io.execute(traffic::load);
         updates=new Updates(this);updates.restore();
         load();city.load(this);
@@ -102,6 +126,10 @@ public final class App extends Application {
     void changed(){
         if(lastState!=state){
             int previous=lastState;lastState=state;
+            if(state==ON&&!vault.decoy){
+                int day=Voyage.sail(prefs,java.time.LocalDate.now().toEpochDay());String gift=day==0?null:Voyage.gift(day);
+                if(gift!=null&&!lite()){String told=prefs.getBoolean("en",false)?"The sailor has been at sea for "+day+" days. New: "+Lang.english(gift):"Морячок ходит в море уже "+day+" дн. Открылось: "+gift;ui.postDelayed(()->message(told),2500);}
+            }
             Options.Event event=new Options.Event[]{Options.Event.STOP,Options.Event.START,Options.Event.RETRY,
                 Options.Event.CONNECTED,Options.Event.LOST,Options.Event.STOP,Options.Event.HOLD,Options.Event.PAUSE}[state];
             Pulse.play(this,previous,state);
@@ -288,6 +316,14 @@ public final class App extends Application {
             catch(Exception e){ui.post(()->message("Сервер переключён. Сохранить выбор для следующего запуска не удалось"));}
         });
     }
+    /** Changes the first server of the chain under a running tunnel. */
+    void chainLive(String id){
+        Vault.Data copy=new Vault.Data(data);copy.hop=id;data=copy;
+        io.execute(()->{
+            try{vault.save(copy);}
+            catch(Exception e){ui.post(()->message("Цепочка изменена. Сохранить её для следующего запуска не удалось"));}
+        });
+    }
     // Convert Go/Java errors into fixed categories. Never keep raw diagnostics,
     // which can contain addresses or even parts of a profile.
     private static final String[] SAFE_HINTS={
@@ -329,7 +365,13 @@ public final class App extends Application {
     final Map<String,Long> pingAt=new HashMap<>();
     Vault.Entry preferred(long now){
         Vault.Entry current=data.current(),best=current;
-        if(current==null||current.p.plain||!prefs.getBoolean("stableConnect",false))return current;
+        if(current==null||current.p.plain)return current;
+        if(prefs.getBoolean(Habit.ON,false)){
+            List<Vault.Entry> fit=new ArrayList<>();
+            for(Vault.Entry e:data.entries.values())if(!e.p.plain&&!e.p.blocked&&current.source.equals(e.source)&&Shield.refuse(this,e.p)==null&&(data.hop.isEmpty()||Chain.problem(data,e.p)==null))fit.add(e);
+            Vault.Entry known=habit.best(fit,current,hour(),network());if(known!=current)return known;
+        }
+        if(!prefs.getBoolean("stableConnect",false))return current;
         long bestScore=Long.MAX_VALUE;
         for(Vault.Entry e:data.entries.values()){
             if(e.p.plain||e.p.blocked||!current.source.equals(e.source)||Shield.refuse(this,e.p)!=null)continue;
@@ -344,7 +386,7 @@ public final class App extends Application {
     final Options.Quality quality=new Options.Quality();
     void recordPing(String id,long ms,String hint){
         pingAt.put(id,SystemClock.elapsedRealtime());
-        quality.add(id,ms);
+        quality.add(id,ms);if(!vault.decoy)habit.add(id,ms,hour(),network());
         ping.put(id,ms);
         if(ms>=0)pingHints.remove(id);else pingHints.put(id,hint==null?probeHint(null):hint);
     }

@@ -37,6 +37,8 @@ final class Autostart {
         Files.createDirectories(p.getParent());
         Files.writeString(p,entry(dir+"/vela"));
     }
+    /** The entry follows the program when it was moved or installed into the system. */
+    static void refresh(){try{if(on())set(true);}catch(Exception e){}}
     /** Quoting of the Exec key: a path may hold spaces and signs with a meaning. */
     static String entry(String program){
         String s=program.replace("\\","\\\\\\\\").replace("\"","\\\\\"").replace("$","\\\\$").replace("`","\\\\`").replace("%","%%");

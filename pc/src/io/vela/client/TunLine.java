@@ -25,7 +25,7 @@ final class TunLine implements Line {
         this.app=app;this.number=number;
         Tuning t=app.tunnel==null?Tuning.read(app):app.tunnel.tuning;
         JSONObject r=Profile.obj("mtu",b.mtu,"ip",b.v4&&b.v6?0:b.v4?1:2,"rules",app.data.routes,"access",app.data.access,
-            "guard",t.guard,"strict",app.prefs.getBoolean(Host.LOCK,false)&&!Session.WINDOWS,
+            "guard",t.guard,"strict",app.prefs.getBoolean(Host.LOCK,false),
             "dns",t.resolver.isEmpty()?"https://"+(b.dns.contains(":")?"["+b.dns+"]":b.dns)+"/dns-query":t.resolver,
             "only",new JSONArray(b.only),"except",new JSONArray(b.except));
         JSONObject apps=new JSONObject();List<String> ids=targets(app);

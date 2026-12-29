@@ -103,6 +103,19 @@ public final class Win {
             step(Tunnel.STOP);until(40,App.OFF);Checks.turn(3000);String back=wait(PROXY);Checks.yes(back.replaceAll("^0?\\|","").equals(old.replaceAll("^0?\\|","")),old+" became "+back);
             app.prefs.edit().putInt(Host.MODE,0).putBoolean(Host.SYSTEM,false).commit();
         });
+        Checks.check("the lock of the network holds after a crash and is taken away",()->{
+            app.prefs.edit().putBoolean(Host.LOCK,true).commit();step(Tunnel.START);until(100,App.ON);Checks.same("204",web());
+            // The interface thread stands still here, so Vela cannot repair anything meanwhile.
+            power("Get-CimInstance Win32_Process|Where-Object {$_.CommandLine -match 'io.vela.client.Root'}|ForEach-Object {Stop-Process -Id $_.ProcessId -Force};Get-Process sing-box,xray -ErrorAction SilentlyContinue|Stop-Process -Force;Start-Sleep 2");
+            String open=run(15,"curl.exe","-4","-sS","-m","6","-o","NUL","-w","%{http_code}","https://1.0.0.1/cdn-cgi/trace"),name=run(15,"curl.exe","-4","-sS","-m","6","-o","NUL","-w","%{http_code}","https://www.gstatic.com/generate_204");
+            System.out.println("     while locked: "+open.replaceAll("\\R"," ")+" / "+name.replaceAll("\\R"," "));
+            WinLock.off();String after=run(25,"curl.exe","-4","-sS","-m","20","-o","NUL","-w","%{http_code}","https://1.0.0.1/cdn-cgi/trace");
+            Checks.yes(open.contains("000")&&name.contains("000"),"traffic went out: "+open+" "+name);Checks.same("200",after);
+            if(app.state!=App.OFF)step(Tunnel.STOP);until(60,App.OFF);
+            step(Tunnel.START);until(100,App.ON);Checks.same("204",web());step(Tunnel.STOP);until(60,App.OFF);Checks.turn(1500);Checks.same("204",web());
+            app.prefs.edit().putBoolean(Host.LOCK,false).commit();
+        });
+        Checks.check("the network has a name for the rule",()->{String n=Nets.pick(run(20,Nets.command()),true);System.out.println("     "+n);Checks.yes(!n.isEmpty(),"no name");});
         Checks.check("start with the system: written and removed",()->{
             for(int i=0;i<5;i++){Autostart.set(true);Checks.yes(Autostart.on(),"not set");Autostart.set(false);Checks.yes(!Autostart.on(),"left");}
             Autostart.set(true);Checks.yes(Autostart.on(),"not set");String s=wait("(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run').Vela");Checks.yes(s.contains("Vela.cmd\" --hidden"),s);

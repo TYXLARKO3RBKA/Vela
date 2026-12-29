@@ -30,7 +30,7 @@ abstract class Ui extends Activity {
         else getWindow().getDecorView().setSystemUiVisibility(1280|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         status(getWindow());
     }
-    boolean noPhotos(){return app.prefs.getBoolean("shieldScreen",true)||app.prefs.getBoolean("gate",false);}
+    boolean noPhotos(){return app.prefs.getBoolean("shieldScreen",true)||app.gated();}
     // Public since API 30. On Android 10 the call fails with NoSuchMethodError.
     static void noCapture(View v,boolean children){
         if(Build.VERSION.SDK_INT>=30)v.setImportantForContentCapture(children?View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS:View.IMPORTANT_FOR_CONTENT_CAPTURE_NO);

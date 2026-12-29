@@ -26,7 +26,7 @@ public final class Root {
                 if(got==null||!MessageDigest.isEqual(got.getBytes(StandardCharsets.UTF_8),key.getBytes(StandardCharsets.UTF_8)))return;
             }
             String first=lines.readLine();if(first==null)return;
-            if(!Session.WINDOWS)try{Firewall.recover();}catch(IOException noTables){}
+            if(Session.WINDOWS)WinLock.recover();else try{Firewall.recover();}catch(IOException noTables){}
             Keeper k=new Keeper(new JSONObject(first),out);
             out.println("READY");k.serve(lines);
         }finally{if(link!=null)link.close();}

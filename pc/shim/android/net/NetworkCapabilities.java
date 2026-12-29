@@ -1,3 +1,3 @@
 package android.net;
 
-public class NetworkCapabilities {public static final int TRANSPORT_VPN=4;public boolean hasTransport(int t){return false;}}
+public class NetworkCapabilities {public static final int TRANSPORT_CELLULAR=0,TRANSPORT_WIFI=1,TRANSPORT_VPN=4;public boolean hasTransport(int t){return false;}}

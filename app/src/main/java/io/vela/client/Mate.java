@@ -11,7 +11,7 @@ import android.view.View;
  * Everything is drawn here. He moves only while the screen is visible and in focus. */
 final class Mate extends View {
     static final String SHOWN="mate",WEAR="mateWear",COAT="mateCoat";
-    static final String[] WEARS={"Бескозырка","Капитан","Пират","Новогодняя шапка","Наушники","Без шапки"},COATS={"Под тему","Терракотовый"};
+    static final String[] WEARS={"Бескозырка","Капитан","Пират","Новогодняя шапка","Наушники","Без шапки","Цилиндр","Викинг","Корона"},COATS={"Под тему","Терракотовый"};
     /** Height of the picture. The width follows the block. */
     private static final float HIGH=72,CELL=3.1f;
     static final int SLEEP=0,WAIT=1,SAIL=2,SAD=3,REST=4;
@@ -29,8 +29,11 @@ final class Mate extends View {
     Mate(Art art){
         super(art.ctx);a=art;SharedPreferences p=((App)art.ctx.getApplicationContext()).prefs;
         dress(Tuning.index(p,WEAR,WEARS.length),Tuning.index(p,COAT,COATS.length));
+        world(Tuning.index(p,Voyage.BOAT,Voyage.BOATS.length),Tuning.index(p,Voyage.PLACE,Voyage.PLACES.length));
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
+    private int boat,place0;
+    void world(int ship,int sight){boat=ship;place0=sight;invalidate();}
     void dress(int hat,int color){wear=hat;coat=color;invalidate();}
     static int mood(int state){
         switch(state){
@@ -87,6 +90,7 @@ final class Mate extends View {
         if(go){step(last==0?0:Math.min(.2f,(now-last)/1000f),wide);last=now;}else hoist=mast();
         c.save();c.translate(0,getHeight()-HIGH*k);c.scale(k,k);
         path.rewind();float r=corner*a.curve;path.addRoundRect(0,0,wide,HIGH,r,r,Path.Direction.CW);c.clipPath(path);
+        if(place0>0)sight(c,wide);
         sea(c,wide,0,Art.mix(a.bg,a.primary,a.dark?.34f:.24f));
         float x=wide*place,y=56+wave(x,0),lean=(float)Math.toDegrees(Math.atan((wave(x+9,0)-wave(x-9,0))/18))*.8f;
         c.save();c.translate(x,y);c.rotate(lean);c.scale(way,1);boat(c);c.restore();
@@ -99,7 +103,7 @@ final class Mate extends View {
     }
     /** The bow looks to the right. Zero is the middle of the water line. */
     private void boat(Canvas c){
-        int wood=0xff8b5a3c,sail=a.dark?0xfff4efe6:0xffffffff,rope=a.dark?0xffc9b8a4:0xff6b4a35;
+        int wood=boat==1?0xffe9e4da:boat==2?0xff34313d:boat==3?0xffd9a62e:0xff8b5a3c,sail=boat==2?0xff57515f:a.dark?0xfff4efe6:0xffffffff,rope=a.dark?0xffc9b8a4:0xff6b4a35;
         pen.setStyle(Paint.Style.STROKE);pen.setStrokeCap(Paint.Cap.ROUND);pen.setStrokeWidth(2.4f);pen.setColor(rope);c.drawLine(13,-6,13,-51,pen);
         pen.setStyle(Paint.Style.FILL);
         // A rolled sail lies along the mast and opens in the wind.
@@ -114,6 +118,25 @@ final class Mate extends View {
         pen.setColor(wood);c.drawPath(path,pen);
         pen.setColor(Art.mix(wood,0xffffffff,.34f));c.drawRoundRect(-37,-12.5f,42,-7.5f,2.5f,2.5f,pen);
         pen.setColor(Art.mix(wood,0xff000000,.28f));for(int i=-1;i<2;i++)c.drawCircle(i*15,-1,2.1f,pen);
+    }
+    /** What stands behind the water. The boat passes in front of it. */
+    private void sight(Canvas c,float wide){
+        pen.setStyle(Paint.Style.FILL);float x=wide*.8f;
+        if(place0==1){
+            pen.setColor(0xffd9b777);c.drawOval(x-30,48,x+30,70,pen);
+            pen.setColor(0xff7a5334);path.rewind();path.moveTo(x-3,52);path.quadTo(x-2,34,x+7,22);path.lineTo(x+10,24);path.quadTo(x+3,36,x+3,52);path.close();c.drawPath(path,pen);
+            pen.setColor(a.dark?0xff3f9b68:0xff2f8a57);
+            for(int i=0;i<5;i++){c.save();c.translate(x+9,22);c.rotate(-165+i*42);path.rewind();path.moveTo(0,0);path.quadTo(9,-6,19,2);path.quadTo(9,0,0,0);path.close();c.drawPath(path,pen);c.restore();}
+        }else if(place0==2){
+            pen.setColor(0xff6d6877);c.drawOval(x-22,50,x+22,68,pen);
+            pen.setColor(0xfff4efe6);path.rewind();path.moveTo(x-7,54);path.lineTo(x-4.5f,18);path.lineTo(x+4.5f,18);path.lineTo(x+7,54);path.close();c.drawPath(path,pen);
+            pen.setColor(0xffd8414a);c.drawRect(x-6.2f,40,x+6.2f,46,pen);c.drawRect(x-5.3f,27,x+5.3f,33,pen);c.drawRect(x-5.5f,8,x+5.5f,11,pen);
+            boolean lit=mood==SAIL||mood==WAIT;pen.setColor(lit?0xffffd76a:0xff8d8796);c.drawRect(x-4,11,x+4,18,pen);
+            if(lit){pen.setAlpha(Math.round(46+34*(float)Math.sin(time*2)));path.rewind();path.moveTo(x-4,14.5f);path.lineTo(x-78,3);path.lineTo(x-78,30);path.close();c.drawPath(path,pen);pen.setAlpha(255);}
+        }else{
+            pen.setColor(a.dark?0xfff3ecd2:0xffe2cf8d);c.drawCircle(x,20,13,pen);pen.setColor(a.dark?0xffd8cfae:0xffcbb56c);c.drawCircle(x-4,16,2.6f,pen);c.drawCircle(x+4,23,3.4f,pen);c.drawCircle(x+3,13,1.6f,pen);
+            pen.setAlpha(70);for(int i=0;i<4;i++)c.drawRoundRect(x-11+i*2.4f,57+i*3.4f,x+11-i*2.4f,58.4f+i*3.4f,1,1,pen);pen.setAlpha(255);
+        }
     }
     private void sailor(Canvas c){
         boolean glad=glad();float hop=glad?(float)Math.abs(Math.sin((SystemClock.uptimeMillis()-petted)/150d))*4:mood==WAIT?(float)Math.abs(Math.sin(time*5))*2.2f:mood==SLEEP?(float)Math.sin(time*1.6)*.7f:0;
@@ -140,6 +163,9 @@ final class Mate extends View {
             case 1:cell(c,1.4f,-2.1f,8.2f,1.7f,white);cell(c,2,-.5f,7,.8f,navy);cell(c,4.8f,-1.4f,1.4f,1.2f,gold);cell(c,4,.3f,6.2f,.5f,0xff10182b);break;
             case 2:cell(c,3.2f,-2.4f,4.6f,1,cloth);cell(c,1.8f,-1.4f,7.4f,1,cloth);cell(c,1,-.5f,9,.8f,cloth);cell(c,4.9f,-1.6f,1.2f,.9f,white);cell(c,6.5f,1.3f,2,1.7f,cloth);cell(c,2,.7f,7,.4f,cloth);break;
             case 3:cell(c,1.8f,-.6f,7.4f,1,white);cell(c,2.4f,-1.7f,6,1.2f,red);cell(c,3.2f,-2.7f,4,1.1f,red);cell(c,1.6f,-3.1f,2.6f,1,red);cell(c,.5f,-2.6f,1.4f,1.4f,white);break;
+            case 6:cell(c,1,-.8f,9,.9f,cloth);cell(c,2.6f,-4.2f,5.8f,3.5f,cloth);cell(c,2.6f,-1.7f,5.8f,.7f,red);break;
+            case 7:cell(c,2,-1.9f,7,1.9f,0xff9aa3b2);cell(c,1.6f,-.3f,7.8f,.7f,gold);cell(c,.6f,-1.6f,1.2f,1.4f,0xffe9dcbf);cell(c,.1f,-3,1,1.6f,0xffe9dcbf);cell(c,9.2f,-1.6f,1.2f,1.4f,0xffe9dcbf);cell(c,9.9f,-3,1,1.6f,0xffe9dcbf);break;
+            case 8:cell(c,1.9f,-1.3f,7.2f,1.3f,gold);for(int i=0;i<3;i++)cell(c,1.9f+i*2.9f,-2.8f,1.4f,1.6f,gold);cell(c,5,-1,1,.7f,red);cell(c,2.7f,-.9f,.7f,.6f,0xff4f86d9);cell(c,7.6f,-.9f,.7f,.6f,0xff4f86d9);break;
             case 4:cell(c,1.6f,-.8f,7.8f,.8f,0xff3a3f4d);cell(c,1,-.2f,.9f,1.4f,0xff3a3f4d);cell(c,9.1f,-.2f,.9f,1.4f,0xff3a3f4d);cell(c,.5f,1,1.5f,2.1f,red);cell(c,9,1,1.5f,2.1f,red);break;
         }
     }

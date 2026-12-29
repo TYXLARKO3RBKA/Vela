@@ -26,6 +26,7 @@ final class Keeper implements AutoCloseable {
     private final Map<String,String> known=new ConcurrentHashMap<>();
     private final ExecutorService jobs=Executors.newSingleThreadExecutor();
     private final PrintStream out;
+    private final WinLock winLock=new WinLock();
     private volatile Process guard;
     private volatile boolean closed,lost;
     private volatile int serial;
@@ -34,8 +35,7 @@ final class Keeper implements AutoCloseable {
 
     Keeper(JSONObject r,PrintStream out)throws Exception{
         this.out=out;access=r.optBoolean("access");strict=r.optBoolean("strict");
-        if(strict&&Session.WINDOWS)throw new IOException("strict");
-        if(strict)endpoints.put(InetAddress.getByName(ASK),443);
+        if(strict&&!Session.WINDOWS)endpoints.put(InetAddress.getByName(ASK),443);
         for(int i=0;i<SLOTS;i++)bridges[i]=new Bridge();
         config=front(bridges,test,door,r);
     }
@@ -207,7 +207,7 @@ final class Keeper implements AutoCloseable {
                 Profile p=all.get(i),in=hop!=null&&!hop.id.equals(p.id)?hop:null,dial=in==null?p:in;
                 String ip=resolve(dial);InetAddress to=InetAddress.getByName(ip);String iface=adapter(to,dial.port,guard!=null);
                 if(i==0){adapter=iface;target=ip;}
-                if(strict)firewall(to,dial.port);
+                if(strict&&!Session.WINDOWS)firewall(to,dial.port);
                 cfg[i]=worker(p,in,bridges[i],ip,iface,r.optBoolean("strong"));
             }
             if(n!=serial||closed)return;
@@ -228,11 +228,15 @@ final class Keeper implements AutoCloseable {
     }
     private void start()throws Exception{
         if(NetworkInterface.getByName("vela0")!=null)throw new IOException("busy");
-        if(strict)firewall.enable(endpoints);
+        if(strict&&!Session.WINDOWS)firewall.enable(endpoints);
         try{synchronized(this){if(closed)throw new IOException();guard=Session.spawn("sing-box",config);}}
         catch(Exception e){firewall.release();throw e;}
         for(int i=0;i<120&&guard.isAlive();i++){
-            if(NetworkInterface.getByInetAddress(InetAddress.getByName("172.29.203.1"))!=null){say("TEST "+test.port+" "+test.secret);return;}
+            if(NetworkInterface.getByInetAddress(InetAddress.getByName("172.29.203.1"))!=null){
+                // The filters let the tunnel through by its number, so on Windows they come after it. No server is contacted yet.
+                if(strict&&Session.WINDOWS)winLock.enable(Session.folder);
+                say("TEST "+test.port+" "+test.secret);return;
+            }
             Thread.sleep(100);
         }
         throw new IOException("tun");
@@ -256,7 +260,7 @@ final class Keeper implements AutoCloseable {
         synchronized(this){if(closed)return;closed=true;}
         drop();Session.terminate(guard);jobs.shutdownNow();
         // After a crash the lock stays, as the user has asked for.
-        if(!lost)firewall.release();
+        if(!lost){firewall.release();winLock.release();}
     }
     void serve(BufferedReader in)throws Exception{
         Thread w=new Thread(this::watch,"vela-watch");w.setDaemon(true);w.start();

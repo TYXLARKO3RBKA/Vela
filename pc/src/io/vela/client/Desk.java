@@ -25,7 +25,7 @@ import java.util.function.Consumer;
 
 /** The program around the interface: the window, its life, the keyboard, the tray and the start of sessions. */
 public final class Desk {
-    static final String VERSION="5.2.0";static final int CODE=52;
+    static final String VERSION="5.3.0";static final int CODE=53;
     static App app;static Main main;
     private static io.github.humbleui.jwm.Window window;
     private static final Map<Class<?>,Service> SERVICES=new HashMap<>();
@@ -112,7 +112,7 @@ public final class Desk {
         int x=p.getInt("x",work.getLeft()+(work.getWidth()-w)/2),y=p.getInt("y",work.getTop()+Math.max(0,(work.getHeight()-h)/2));
         window.setWindowPosition(Math.max(work.getLeft()-w/2,Math.min(x,work.getRight()-w/2)),Math.max(work.getTop(),Math.min(y,work.getBottom()-80)));
         size(w,h);built=form();icon();
-        Tray.start();listen();
+        Tray.start();listen();Nets.start(app);SIDE.execute(Autostart::refresh);
         boolean hidden=pending.length>0&&pending[0].matches("--(hidden|on|toggle)");
         open();if(!hidden)show();
         command(pending);plan();
@@ -139,19 +139,59 @@ public final class Desk {
         if(!shown)return;
         keep();shown=focused=false;main.active(false);main.visible(false);if(window!=null)window.setVisible(false);
     }
+    /** The small window. It is never remembered: a new start opens the usual one. */
+    static boolean small;private static boolean floated;private static int[] before;
+    static void mini(boolean on){
+        if(small==on||main==null)return;
+        if(on)keep();small=on;
+        if(window!=null){
+            var r=window.getContentRect();
+            if(on)before=new int[]{r.getWidth(),r.getHeight()};
+            int w=on?Math.round(Mini.WIDE*scale):before[0],h=on?Math.round(Mini.HIGH*scale):before[1];
+            tiled(on,w,h);window.setContentSize(w,h);
+            try{window.setZOrder(on?ZOrder.FLOATING:ZOrder.NORMAL);}catch(RuntimeException|LinkageError e){}
+        }
+        built=form();recreate();main.page(0);
+    }
+    /** Hyprland lays windows side by side and ignores the wish for a size, so it is asked in its own way. */
+    private static void tiled(boolean on,int w,int h){
+        if(Session.WINDOWS||System.getenv("HYPRLAND_INSTANCE_SIGNATURE")==null)return;
+        long pid=ProcessHandle.current().pid();String me="pid:"+pid;
+        SIDE.execute(()->{
+            if(on){
+                org.json.JSONObject c=mine(pid);if(c==null)return;floated=c.optBoolean("floating");
+                if(!floated)hypr("setfloating",me);hypr("resizewindowpixel","exact "+w+" "+h+","+me);if(!c.optBoolean("pinned"))hypr("pin",me);
+            }else{
+                org.json.JSONObject c=mine(pid);if(c==null)return;if(c.optBoolean("pinned"))hypr("pin",me);
+                if(floated)hypr("resizewindowpixel","exact "+w+" "+h+","+me);else hypr("settiled",me);
+            }
+        });
+    }
+    private static org.json.JSONObject mine(long pid){
+        try{
+            java.lang.Process p=new ProcessBuilder("hyprctl","-j","clients").redirectError(ProcessBuilder.Redirect.DISCARD).start();
+            org.json.JSONArray all=new org.json.JSONArray(new String(p.getInputStream().readAllBytes(),StandardCharsets.UTF_8));
+            for(int i=0;i<all.length();i++)if(all.getJSONObject(i).optLong("pid")==pid)return all.getJSONObject(i);
+        }catch(IOException|RuntimeException e){}
+        return null;
+    }
+    private static void hypr(String what,String arg){
+        try{java.lang.Process p=new ProcessBuilder("hyprctl","dispatch",what,arg).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();if(!p.waitFor(2,TimeUnit.SECONDS))p.destroyForcibly();}
+        catch(IOException e){}catch(InterruptedException e){Thread.currentThread().interrupt();}
+    }
     private static void keep(){
-        if(window==null||!shown)return;
+        if(window==null||!shown||small)return;
         try{var r=window.getWindowRect();var c=window.getContentRect();place().edit().putInt("x",r.getLeft()).putInt("y",r.getTop()).putInt("w",c.getWidth()).putInt("h",c.getHeight()).apply();}catch(RuntimeException e){}
     }
     public static void recreate(){
         if(main==null)return;
-        Bundle b=new Bundle();main.save(b);Main old=main;
+        Bundle b=new Bundle();main.changing=true;main.save(b);Main old=main;
         for(android.view.Window w:new ArrayList<>(android.view.Window.STACK)){Dialog d=Dialog.of(w);if(d!=null)d.dismiss();}
         old.destroy();start(b);
     }
     public static void finished(){io.github.humbleui.jwm.App.runOnUIThread(Desk::quit);}
     /** Escape on the first page does nothing: a window is closed by its own button. */
-    public static void back(){}
+    public static void back(){if(small)mini(false);}
     private static void closing(){
         if(app.state==App.OFF&&app.share==null||!app.prefs.getBoolean(Host.TRAY,true)){quit();return;}
         hide();
@@ -234,7 +274,7 @@ public final class Desk {
         else if(e instanceof EventKey&&((EventKey)e).isPressed())press((EventKey)e);
     }
     private static Runnable late;private static int built=-1;
-    private static int form(){var c=Resources.CONFIG;return (c.screenWidthDp<360?1:0)|(c.screenHeightDp<710?2:0)|(Deck.room()?Deck.low()?12:4:0);}
+    private static int form(){var c=Resources.CONFIG;return (c.screenWidthDp<360?1:0)|(c.screenHeightDp<710?2:0)|(Deck.room()?Deck.low()?12:4:0)|(small?16:0);}
     /** Sizes in the interface are taken when it is built, so a new width builds it again, but only once. */
     private static void resized(){
         Handler h=new Handler(Looper.getMainLooper());if(late!=null)h.removeCallbacks(late);

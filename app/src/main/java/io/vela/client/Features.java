@@ -20,11 +20,11 @@ abstract class Features extends Ui {
     boolean sealed;
     void whenUnlocked(Runnable next){
         if(isFinishing()||isDestroyed())return;
-        if(sealed||!foreground&&app.prefs.getBoolean("gate",false))deferred=next;
+        if(sealed||!foreground&&app.gated())deferred=next;
         else next.run();
     }
     void lock(){
-        if(!app.prefs.getBoolean("gate",false))return;
+        if(!app.gated()||app.pass&&!app.prefs.getBoolean("gate",false))return;
         sealed=true;
         protectSecret(getWindow());
         findViewById(android.R.id.content).setVisibility(View.INVISIBLE);
@@ -32,14 +32,148 @@ abstract class Features extends Ui {
     }
     void unlock(){
         if(!sealed)return;
-        auth(()->{
-            sealed=false;
+        if(Pin.on(app.prefs)){askPin();return;}
+        auth(this::opened,this::finish);
+    }
+    private void opened(){
+            sealed=false;app.pass=true;
             findViewById(android.R.id.content).setVisibility(View.VISIBLE);
             for(Dialog d:new ArrayList<>(sheets))d.show();
             Runnable next=deferred;deferred=null;
             if(next!=null)next.run();
             afterUnlock();
-        },this::finish);
+    }
+    private Dialog gate;
+    /** A window of its own: everything else of Vela is hidden and deaf while it is locked. */
+    private void askPin(){
+        if(gate!=null||!foreground||isFinishing()||isDestroyed())return;
+        Dialog d=gate=new Dialog(this,android.R.style.Theme_Material_Light_NoActionBar);Window w=d.getWindow();
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);w.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(a.bg));w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        LinearLayout all=col();all.setGravity(CENTER);all.setBackgroundColor(a.bg);pad(all,28,28,28,28);all.setFilterTouchesWhenObscured(true);noCapture(all,true);
+        add(all,a.icon("logo",a.primary,64),72,72);space(all,14);TextView title=label("Введи код",23,a.ink,true);title.setGravity(CENTER);add(all,title,F,34);space(all,12);
+        EditText field=codeField("Код");field.setGravity(CENTER);LinearLayout box=col();fill(box,field);space(box,10);
+        TextView say=text("",14,a.bad,false);say.setGravity(CENTER);fill(box,say);space(box,6);
+        boolean[] busy={false};
+        LinearLayout go=button("Открыть",null,true,()->{});add(box,go,F,52);add(all,box,Math.min(320,getResources().getConfiguration().screenWidthDp-56),W);
+        Runnable tryIt=()->{
+            if(busy[0])return;
+            long left=Pin.wait(app.prefs,System.currentTimeMillis());if(left>0){say.setText(tr("Подожди")+" · "+left+" "+tr("с"));return;}
+            String code=field.getText().toString();field.getText().clear();if(!Pin.fits(code)){say.setText(tr("Код из 4–12 цифр"));return;}
+            busy[0]=true;say.setText("…");
+            new Thread(()->{
+                int got;try{got=Pin.check(app.prefs,code,System.currentTimeMillis());}catch(java.security.GeneralSecurityException e){got=Pin.WRONG;}
+                int result=got;
+                app.ui.post(()->{
+                    busy[0]=false;if(gate!=d||isDestroyed())return;
+                    if(result==Pin.WRONG){long wait=Pin.wait(app.prefs,System.currentTimeMillis());say.setText(wait>0?tr("Подожди")+" · "+wait+" "+tr("с"):tr("Неверный код"));return;}
+                    app.decoy(result==Pin.EMPTY);gate=null;d.dismiss();opened();
+                });
+            },"vela-pin").start();
+        };
+        // The usual helper ignores touches while Vela is locked, so this button has its own listener.
+        go.setOnClickListener(v->tryIt.run());field.setOnEditorActionListener((v,id,e)->{tryIt.run();return true;});
+        d.setCancelable(false);d.setContentView(all);d.show();w.setLayout(F,F);field.requestFocus();
+    }
+    private void forgetGate(){Dialog d=gate;gate=null;if(d!=null)d.dismiss();}
+    EditText codeField(String hint){
+        EditText e=secretField(hint);e.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);e.setSingleLine();return e;
+    }
+    void pinPanel(){
+        Sheet s=new Sheet("Код входа");protectSecret(s.dialog.getWindow());
+        if(Pin.on(app.prefs)){
+            s.note("Vela спрашивает код при каждом открытии. Второй код открывает пустую Vela без серверов и выключает VPN.");
+            s.item("trash","Выключить код",app.vault.decoy?"Сначала открой Vela основным кодом":"Vela будет открываться сразу",a.bad,null,()->{
+                if(app.vault.decoy){app.message("Сначала открой Vela основным кодом");return;}
+                if(Pin.remove(app.prefs)){Quick.update(app);app.message("Код выключен");}else app.message("Не удалось сохранить настройку");
+            });s.show();return;
+        }
+        s.note("Основной код открывает твою Vela. Второй открывает пустую, как будто серверов в ней нет. Пригодится, если попросят показать телефон.");
+        s.note("Это защита от чужих глаз, а не от проверки устройства специалистом. Забытый код не восстановить: придётся стереть данные Vela.");
+        EditText real=codeField("Основной код, 4–12 цифр"),again=codeField("Повтори основной код"),other=codeField("Второй код для пустой Vela");
+        fill(s.body,real);space(s.body,8);fill(s.body,again);space(s.body,8);fill(s.body,other);space(s.body,12);
+        s.beforeClose=()->{clearField(real);clearField(again);clearField(other);};
+        add(s.body,button("Включить",null,true,()->{
+            String x=real.getText().toString(),y=other.getText().toString();
+            if(!Pin.fits(x)){real.setError(tr("Код из 4–12 цифр"));return;}
+            if(!x.equals(again.getText().toString())){again.setError(tr("Коды не совпадают"));return;}
+            if(!Pin.fits(y)||x.equals(y)){other.setError(tr(x.equals(y)?"Коды должны отличаться":"Код из 4–12 цифр"));return;}
+            s.dialog.dismiss();
+            new Thread(()->{
+                boolean ok;try{ok=Pin.save(app.prefs,x,y);}catch(java.security.GeneralSecurityException e){ok=false;}
+                boolean done=ok;app.ui.post(()->{app.pass=true;Quick.update(app);app.message(done?"Код включён":"Не удалось сохранить настройку");});
+            },"vela-pin").start();
+        }),F,52);s.show();
+    }
+    // ---- To another device of the same network -------------------------------------
+    void sendPanel(){
+        if(!app.editable())return;
+        if(app.data.entries.values().stream().noneMatch(e->!e.p.plain&&!e.p.blocked)){app.message("Нет защищённых профилей");return;}
+        Sheet s=new Sheet("Отправить на другое устройство");protectSecret(s.dialog.getWindow());
+        s.note("Оба устройства должны быть в одной сети Wi-Fi, VPN на них выключен. На другом устройстве открой Vela → «Конфиденциальность» → «Получить по коду».");
+        s.note("Передаются серверы с ключами и правила. Они зашифрованы ключом из кода и не идут через интернет. Код действует 5 минут и один раз.");
+        Switch feeds=Fonts.on(new Switch(this));feeds.setText(tr("Вместе со ссылками подписок"));feeds.setTextSize(15);feeds.setTextColor(a.ink);feeds.setMinHeight(d(52));feeds.setSaveEnabled(false);fill(s.body,feeds);
+        s.submit("Показать код",()->{boolean links=feeds.isChecked();sensitiveAction(()->showCode(links));});s.show();
+    }
+    private void showCode(boolean links){
+        List<String> mine=Share.addresses();String at=mine.size()<2?null:mine.get(1);
+        if(at==null){app.message("Подключись к Wi-Fi");return;}
+        Pair pair;byte[] plain;
+        try{plain=Vault.encode(Transfer.portable(new Vault.Data(app.data),links));}catch(Exception e){app.message("Нет защищённых профилей");return;}
+        try{pair=new Pair(java.net.InetAddress.getByName(at));}catch(IOException e){Arrays.fill(plain,(byte)0);app.message("Не удалось открыть порт в этой сети");return;}
+        Sheet s=new Sheet("Код для другого устройства");protectSecret(s.dialog.getWindow());
+        TextView big=text(pair.code,25,a.ink,true);big.setTypeface(Typeface.MONOSPACE);big.setGravity(CENTER);big.setLineSpacing(d(6),1);pad(big,10,18,10,18);big.setBackground(a.round(a.tint,22));fill(s.body,big);space(s.body,10);
+        TextView say=text("Жду другое устройство…",15,a.primary,true);say.setGravity(CENTER);fill(s.body,say);space(s.body,8);
+        s.note("Никому не показывай код: с ним получают твои серверы. Закрой окно, чтобы отменить.");
+        if(Host.PC)s.note("Если компьютер закрыт брандмауэром, отправляй с телефона на компьютер, а не наоборот.");
+        s.afterClose=pair::close;
+        new Thread(()->{
+            boolean ok;try{pair.send(plain);ok=true;}catch(Exception e){ok=false;}
+            boolean done=ok;app.ui.post(()->{if(!s.closing&&s.dialog.isShowing())say.setText(tr(done?"Передано ✓":"Время вышло. Покажи новый код"));if(done)app.message("Серверы переданы");});
+        },"vela-pair").start();
+        s.show();
+    }
+    void receivePanel(){
+        if(!app.editable())return;
+        Sheet s=new Sheet("Получить по коду");protectSecret(s.dialog.getWindow());
+        s.note("На другом устройстве: «Конфиденциальность» → «Отправить на другое устройство». Текущие серверы и правила здесь будут заменены.");
+        EditText field=input("XXXX-XXXX-XXXX-XXXX-XXXX-XXXX",false);protectField(field);field.setSingleLine();fill(s.body,field);
+        Switch rules=Fonts.on(new Switch(this));rules.setText(tr("Применить DNS и маршруты"));rules.setTextSize(15);rules.setTextColor(a.ink);rules.setMinHeight(d(52));rules.setSaveEnabled(false);fill(s.body,rules);
+        s.beforeClose=()->clearField(field);space(s.body,8);
+        add(s.body,button("Получить",null,true,()->{
+            byte[] code=Pair.read(field.getText().toString());if(code==null){field.setError(tr("Проверь код"));return;}
+            boolean routes=rules.isChecked();s.dialog.dismiss();
+            sensitiveAction(()->app.update(copy->{
+                byte[] plain;
+                try{plain=Pair.receive(code);}catch(javax.crypto.AEADBadTagException e){throw new Profile.Problem("Проверь код");}
+                catch(Exception e){throw new Profile.Problem("Другое устройство не ответило. Проверь код и сеть, выключи VPN на обоих");}
+                finally{Arrays.fill(code,(byte)0);}
+                Vault.Data got;
+                try{got=Transfer.restore(plain,routes);}catch(Exception e){throw new Profile.Problem("Не удалось прочитать серверы");}finally{Arrays.fill(plain,(byte)0);}
+                if(!app.prefs.edit().putInt("autoHours",0).remove("launchEntry").remove("launchProfile").remove("launchBoth").commit())throw new IOException();
+                copy.replace(got);return "Серверы получены";
+            },()->Refresh.schedule(app)));
+        }),F,52);s.show();
+    }
+    // ---- What others see -------------------------------------------------------------
+    void leakPanel(){
+        if(app.state!=App.ON&&app.state!=App.UNREACHABLE||app.tunnel==null||app.tunnel.speed==null){app.message("Сначала включи VPN");return;}
+        Sheet s=new Sheet("Проверка на утечки");protectSecret(s.dialog.getWindow());
+        s.note("Vela спросит у Cloudflare, какой адрес он видит через VPN и мимо него. Запрос уходит только сейчас, по твоему нажатию.");
+        LinearLayout out=col();fill(s.body,out);TextView wait=text("Проверяю…",15,a.primary,true);pad(wait,7,8,7,8);fill(out,wait);s.show();
+        Benchmark b=app.tunnel.speed;boolean all=Host.everything(app);Leaks l=new Leaks();
+        new Thread(()->{
+            l.run(b);
+            app.ui.post(()->{
+                if(s.closing||!s.dialog.isShowing())return;
+                out.removeAllViews();Sheet p=new Sheet(out);int bad=0;
+                for(Leaks.Line x:l.judge(Host.PC,all)){if(x.state==Leaks.BAD)bad++;p.item(x.state==Leaks.GOOD?"check":x.state==Leaks.BAD?"close":"info",x.title,tr(x.text),x.state==Leaks.BAD?a.bad:a.primary,null,null);}
+                p.group(bad==0?"Утечек не видно":"Есть проблема");
+                if(!Host.PC)p.note("Сама Vela на Android работает мимо VPN, поэтому видит твой обычный IP. Для проверки браузера открой ipleak.net.");
+                else if(all)p.note("DNS должен принадлежать твоему VPN или сервису из настроек, а не домашнему провайдеру.");
+                gather(out,a.tint);
+            });
+        },"vela-leaks").start();
     }
     abstract void afterUnlock();
     private void forgetPrompt(){
@@ -68,9 +202,9 @@ abstract class Features extends Ui {
     }
     @Override protected void onStart(){super.onStart();foreground=true;}
     @Override protected void onStop(){
-        foreground=false;forgetPrompt();super.onStop();
+        foreground=false;forgetPrompt();forgetGate();super.onStop();
     }
-    @Override protected void onDestroy(){deferred=null;forgetPrompt();super.onDestroy();}
+    @Override protected void onDestroy(){deferred=null;forgetPrompt();forgetGate();super.onDestroy();}
     void sensitiveAction(Runnable ok){
         if(!foreground||sealed||isFinishing()||isDestroyed())return;
         if(!app.prefs.getBoolean("gate",false)){ok.run();return;}
@@ -181,6 +315,7 @@ abstract class Features extends Ui {
             if(!gate)lock();
             Quick.update(app);recreate();
         },()->app.message("Проверка отменена")));
+        s.item("shield","Код входа",Pin.on(app.prefs)?"Включён · второй код открывает пустую Vela":"Свой код и второй, который покажет пустую Vela",this::pinPanel);
         if(!gate){
             boolean screenshots=noPhotos();
             s.item("shield","Блокировать снимки экрана",screenshots?"Включён":"Выключен",a.primary,screenshots?"check":null,()->{
@@ -206,6 +341,8 @@ abstract class Features extends Ui {
             info.show();
         });
         s.item("refresh","Восстановить копию","Заменит текущие профили и правила",()->sensitiveAction(()->picker(RESTORE)));
+        s.item("up","Отправить на другое устройство","По коду, через свою сеть Wi-Fi",this::sendPanel);
+        s.item("down","Получить по коду","Серверы с другого устройства рядом",this::receivePanel);
         s.item("info","Журнал событий","Только в памяти, без адресов и ключей",()->{
             Sheet log=new Sheet("Журнал событий");log.note(app.journal.dump());
             log.submit("Очистить",app.journal::clear);log.show();

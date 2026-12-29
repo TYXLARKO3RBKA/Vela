@@ -891,6 +891,7 @@ public final class Main extends Design {
     @Override protected void onDestroy(){halt();if(a.glass!=null)a.glass.stop();super.onDestroy();}
     @Override protected void onStop(){
         started=false;if(movie!=null)movie.update(LivePaper.NONE);if(fx!=null)fx.clear();
+        if(!isChangingConfigurations())app.pass=false;
         unregisterReceiver(battery);dropWall();dropPhoto();freeHiddenViews();lock();app.banner=null;app.review=null;banner.removeCallbacks(hide);app.listeners.remove(observer);app.updates.listeners.remove(newsObserver);app.ui.removeCallbacks(clock);super.onStop();
     }
     private boolean chooseStable;
@@ -953,7 +954,6 @@ public final class Main extends Design {
         if(app.state!=App.STOPPING)startService(new Intent(this,Tunnel.class).setAction(Tunnel.STOP));
     }
     void primaryAction(){
-        whenOff=null; // What the user presses now comes first.
         if(app.locked){app.load();app.changed();return;}
         // Loading a subscription through the VPN must not delay a disconnect.
         if(app.busy&&app.state==App.OFF)return;
@@ -1042,8 +1042,6 @@ public final class Main extends Design {
         pingKey.show(pending?App.STARTING:App.OFF,tr(pending?"Остановить проверку":"Проверить пинг"),!app.busy&&app.state!=App.VERIFY);
         if(tab==1)ensureServers();
         news();if(resumed&&!sealed)app.updates.auto();
-        Runnable job=afterOff();
-        if(job!=null){app.ui.post(()->{if(!isDestroyed()&&!sealed&&app.state==App.OFF)job.run();});}
         tick();scheduleClock();
     }
     private void ensureServers(){
@@ -1145,14 +1143,6 @@ public final class Main extends Design {
     }
     // ---- A chain that does not answer --------------------------------------------
     private boolean chainSilent;
-    /** A change that waits for the end of one session. It must never reach a later one. */
-    Runnable whenOff;private Tunnel offOf;private long offUntil;
-    private Runnable afterOff(){
-        if(whenOff==null)return null;
-        if(SystemClock.elapsedRealtime()>offUntil||app.state!=App.OFF&&app.tunnel!=offOf){whenOff=null;offOf=null;return null;}
-        if(app.state!=App.OFF||app.busy)return null;
-        Runnable job=whenOff;whenOff=null;offOf=null;return job;
-    }
     boolean chained(){Vault.Entry e=app.data.current();return e!=null&&!app.data.hop.isEmpty()&&Chain.problem(app.data,e.p)==null;}
     private void listenChain(){
         boolean before=chainSilent;
@@ -1165,19 +1155,33 @@ public final class Main extends Design {
         Sheet s=new Sheet("Цепочка не отвечает");protectSecret(s.dialog.getWindow());
         s.item("server",tr("Вход")+" · "+split(in)[1],null,a.primary,null,null);s.item("globe",tr("Выход")+" · "+split(exit)[1],null,a.primary,null,null);
         s.note("Vela отправляет данные, но ответа почти нет. Чаще всего не работает входной сервер.");
-        s.item("close","Выключить цепочку","Останется только выходной сервер. Он увидит твой IP",()->changeChain(()->{
-            // Only the chain that was shown here may be turned off.
-            if(app.data.hop.equals(in.id))app.update(d->{d.hop="";return "Цепочка выключена";},this::connect);
-        }));
-        s.item("refresh","Сменить входной сервер","Потом включи VPN снова",()->changeChain(this::chainPanel));
-        s.note("Для этого VPN ненадолго отключится, и трафик пойдёт напрямую.");s.show();
+        s.item("bolt","Найти рабочий вход","Vela по очереди попробует другие серверы",this::rescue);
+        s.item("server","Выбрать вход самому",null,this::entryList);
+        s.item("close","Выключить цепочку","Останется только выходной сервер. Он увидит твой IP",()->swap(""));
+        s.note("VPN не отключается, трафик на это время приостановится.");s.show();
     }
-    /** The profile can be changed only without a session, so the job waits for its end. */
-    private void changeChain(Runnable job){
-        if(app.state==App.OFF){job.run();return;}
-        if(app.tunnel!=null)app.tunnel.refreshPolicy();
-        if(app.alwaysOn){guardPanel();return;}
-        whenOff=job;offOf=app.tunnel;offUntil=SystemClock.elapsedRealtime()+20000;stop();
+    private void swap(String id){
+        Tunnel t=app.tunnel;chainSilent=false;
+        if(t==null||app.state==App.OFF)app.update(d->{d.hop=id;return id.isEmpty()?"Цепочка выключена":"Цепочка включена";});
+        else app.message(t.chain(id)?id.isEmpty()?"Цепочка выключена":"Вход цепочки изменён":"Подожди завершения подключения");
+    }
+    private void entryList(){
+        Sheet s=new Sheet("Входной сервер");
+        for(Vault.Entry e:Rescue.candidates(app.data,app.ping)){Long ms=app.ping.get(e.id);s.item("server",e.name(),e.p.protocol+(ms==null||ms<0?"":" · "+app.delay(e.id)),()->swap(e.id));}
+        s.show();
+    }
+    private void rescue(){
+        if(app.tunnel==null||app.state==App.OFF){app.message("Сначала включи VPN");return;}
+        Sheet s=new Sheet("Ищу рабочий вход");protectSecret(s.dialog.getWindow());TextView say=text("",16,a.ink,true);pad(say,7,8,7,8);
+        int[] n={0};Rescue[] job={null};
+        job[0]=new Rescue(app,(how,e)->{
+            if(how==Rescue.TRYING){n[0]++;say.setText(tr("Пробую")+" "+n[0]+" / "+job[0].count()+"  ·  "+split(e)[1]);return;}
+            chainSilent=false;if(!s.closing&&s.dialog.isShowing())s.dialog.dismiss();
+            if(how==Rescue.FOUND)app.message(tr("Цепочка работает через")+" "+split(e)[1]);else if(how==Rescue.NOTHING)app.message("Рабочий вход не нашёлся. Прежняя цепочка вернулась");
+        });
+        if(job[0].count()==0){app.message("Нужны ещё серверы VLESS, VMess или Trojan с TLS или REALITY.");return;}
+        fill(s.body,say);s.note("Трафик ждёт внутри VPN и не уходит напрямую. Закрой окно, чтобы остановить поиск и вернуть прежний вход.");
+        s.afterClose=()->job[0].stop();s.show();job[0].start();
     }
     private void updateHero(){
         int state=app.state;react(state);

@@ -93,7 +93,7 @@ public final class Quick extends AppWidgetProvider {
             if(t!=null){t.setLabel("Vela");
                 if(Build.VERSION.SDK_INT>=29){
                     Vault.Entry e=app.data.current();
-                    boolean details=!app.privateMode()&&app.prefs.getBoolean("tileDetails",false)&&!app.locked&&!app.prefs.getBoolean("gate",false);
+                    boolean details=!app.privateMode()&&app.prefs.getBoolean("tileDetails",false)&&!app.locked&&!app.gated();
                     String state=new String[]{"Выкл.","Запуск","Проверка","Вкл.","Нет ответа","Остановка","Удержание","Пауза"}[app.state];
                     t.setSubtitle(details?state+(e==null?"":" · "+e.name()):"");
                 }
@@ -101,7 +101,7 @@ public final class Quick extends AppWidgetProvider {
         }
         @Override public void onClick(){
             App a=(App)getApplication();
-            if(!isLocked()&&a.share==null&&!a.busy&&!a.locked&&!a.alwaysOn&&!a.prefs.getBoolean("gate",false)){
+            if(!isLocked()&&a.share==null&&!a.busy&&!a.locked&&!a.alwaysOn&&!a.gated()){
                 if(a.state==App.PAUSED&&a.tunnel!=null){a.tunnel.resume();return;}
                 if(active(a)){startService(new Intent(a,Tunnel.class).setAction(Tunnel.STOP));return;}
                 Vault.Entry e=a.data.current();

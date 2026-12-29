@@ -434,6 +434,14 @@ public class Tunnel extends VpnService {
         connect();
         return true;
     }
+    /** Another entry of the chain, or none for an empty id. The route stays open, so no traffic goes past it. */
+    boolean chain(String id){
+        if(closing||app.busy||entry==null||app.tunnel!=this||app.vault.decoy)return false;
+        if(!id.isEmpty()){
+            Vault.Data d=new Vault.Data(app.data);d.hop=id;if(Chain.problem(d,entry.p)!=null)return false;
+        }
+        app.chainLive(id);retries=0;tried.clear();misses=0;app.flow.clear();connect();return true;
+    }
     private String refusal(Profile main){
         String reason=Shield.refuse(app,main);
         for(String id:app.data.apps.values()){

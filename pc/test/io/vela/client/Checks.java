@@ -28,6 +28,15 @@ public final class Checks {
     }
     static void turn(long ms)throws Exception{long end=System.nanoTime()+ms*1000000;while(System.nanoTime()<end){Looper.getMainLooper().drain();Thread.sleep(5);}}
     static App app(){return Desk.app;}
+    static void code(String s)throws Exception{
+        android.widget.EditText e=(android.widget.EditText)field(android.view.Window.top().getDecorView());e.setText(s);
+        row(android.view.Window.top().getDecorView(),"Открыть").performClick();turn(1500);
+    }
+    static android.view.View field(android.view.View v){
+        if(v instanceof android.widget.EditText)return v;
+        if(v instanceof android.view.ViewGroup g)for(int i=0;i<g.getChildCount();i++){var x=field(g.getChildAt(i));if(x!=null)return x;}
+        return null;
+    }
     /** The nearest view with a click around these words. */
     static android.view.View row(android.view.View v,String words){
         if(v instanceof android.widget.TextView t&&t.getText().toString().equals(words)){while(!v.isClickable())v=(android.view.View)v.getParent();return v;}
@@ -74,26 +83,52 @@ public final class Checks {
             app().flow.clear();long now=android.os.SystemClock.elapsedRealtime();for(int i=20;i>=0;i--)app().flow.add(now-i*1000,(20-i)*30,(20-i)*600);
             Desk.main.page(0);turn(200);yes(Desk.main.hint.getText().toString().contains("Цепочка"),"no hint: "+Desk.main.hint.getText());
             Desk.main.hint.performClick();turn(300);android.view.View off=Decks.seen("Выключить цепочку");if(off==null)off=row(android.view.Window.top().getDecorView(),"Выключить цепочку");
-            int starts=read(log).split("SETUP ").length;off.performClick();until("chain off",()->app().data.hop.isEmpty()&&!app().busy);
-            until("on without it",()->{try{return app().state==App.ON&&read(log).split("SETUP ").length>starts;}catch(IOException e){return false;}});
+            int starts=read(log).split("SETUP ").length,uses=read(log).split("\nUSE ").length;off.performClick();until("chain off",()->app().data.hop.isEmpty());
+            until("on without it",()->{try{return app().state==App.ON&&read(log).split("\nUSE ").length>uses;}catch(IOException e){return false;}});
+            yes(read(log).split("SETUP ").length==starts,"the tunnel was opened again, traffic could go directly");
             String last=read(log);yes(!last.substring(last.lastIndexOf("\nUSE ")).contains("\"hop\""),"the chain is still there");
             act(Tunnel.STOP);until("off",()->app().state==App.OFF);
         });
-        check("a waiting chain change dies with a new press or a new session",()->{
+        check("the search tries entries inside the tunnel and gives the old one back",()->{
             List<String> ids=new ArrayList<>(app().data.entries.keySet());String in=ids.stream().filter(x->!x.equals(app().data.selected)).findFirst().get();
             app().update(d->{d.hop=in;return "";});until("chain",()->app().data.hop.equals(in)&&!app().busy);
-            for(int way=0;way<2;way++){
-                act(Tunnel.START);until("on",()->app().state==App.ON);Desk.main.chainHelp();turn(200);
-                if(way==0){
-                    row(android.view.Window.top().getDecorView(),"Выключить цепочку").performClick();until("waits",()->Desk.main.whenOff!=null);
-                    Desk.main.primaryAction();yes(Desk.main.whenOff==null,"still waits");
-                }else{
-                    // The job of another session is found by a running one.
-                    Shots.closeSheets();Desk.main.whenOff=()->{throw new AssertionError("a stale job ran");};app().changed();yes(Desk.main.whenOff==null,"kept");act(Tunnel.STOP);
-                }
-                until("off",()->app().state==App.OFF);turn(600);same(in,app().data.hop);same(App.OFF,app().state);
-            }
-            app().update(d->{d.hop="";return "";});until("no chain",()->app().data.hop.isEmpty()&&!app().busy);
+            act(Tunnel.START);until("on",()->app().state==App.ON);int starts=read(log).split("SETUP ").length;
+            List<Integer> told=new ArrayList<>();Rescue r=new Rescue(app(),(how,e)->told.add(how));yes(r.count()==ids.size()-2,"candidates "+r.count());r.start();
+            until("ends",()->told.contains(Rescue.NOTHING));same(ids.size()-2,Collections.frequency(told,Rescue.TRYING));same(in,app().data.hop);
+            until("on again",()->app().state==App.ON);yes(read(log).split("SETUP ").length==starts,"the tunnel was closed");
+            Rescue half=new Rescue(app(),(how,e)->told.add(how));half.start();turn(100);half.stop();same(in,app().data.hop);
+            act(Tunnel.STOP);until("off",()->app().state==App.OFF);app().update(d->{d.hop="";return "";});until("clean",()->app().data.hop.isEmpty()&&!app().busy);
+        });
+        check("the second code shows an empty Vela and keeps the real file",()->{
+            int real=app().data.entries.size();String file=Arrays.toString(Files.readAllBytes(home.toPath().resolve("data/profiles.v1")));
+            yes(Pin.save(prefs,"2580","1111"),"not saved");Desk.recreate();turn(400);
+            android.app.Dialog gate=android.app.Dialog.of(android.view.Window.top());yes(gate!=null,"no question");List<String> seen=new ArrayList<>();words(android.view.Window.top().getDecorView(),seen);yes(seen.contains("Введи код"),""+seen);
+            code("9999");yes(android.app.Dialog.of(android.view.Window.top())!=null&&prefs.getInt(Pin.MISSES,0)==1,"a wrong code opened");
+            code("1111");same(0,app().data.entries.size());yes(app().vault.decoy,"not the empty one");
+            app().acceptBatch(Profile.review(Tour.link(9,"Другой")),false,null);until("added",()->!app().busy);same(1,app().data.entries.size());
+            same(file,Arrays.toString(Files.readAllBytes(home.toPath().resolve("data/profiles.v1"))));
+            Desk.main.active(false);Desk.main.visible(false);turn(100);Desk.main.visible(true);Desk.main.active(true);turn(300);code("2580");until("real",()->app().data.entries.size()==real);yes(!app().vault.decoy,"still empty");
+            for(int i=0;i<5;i++)same(Pin.WRONG,Pin.check(prefs,"000"+i,1000));yes(Pin.wait(prefs,1000)==30,"no pause "+Pin.wait(prefs,1000));same(Pin.WRONG,Pin.check(prefs,"2580",2000));same(Pin.OPEN,Pin.check(prefs,"2580",32000));
+            yes(Pin.remove(prefs),"left");Desk.recreate();turn(300);yes(android.app.Dialog.of(android.view.Window.top())==null,"still asks");
+        });
+        check("servers go to another device only with the code",()->{
+            byte[] data=Vault.encode(Transfer.portable(app().data,false));byte[] copy=data.clone();
+            Pair p=new Pair(InetAddress.getByName("127.0.0.1"));byte[] code=Pair.read(p.code.toLowerCase().replace('0','o'));same(p.code,Pair.write(code));
+            Throwable[] bad={null};Thread t=new Thread(()->{try{p.send(copy);}catch(Exception e){bad[0]=e;}});t.start();
+            byte[] wrong=code.clone();wrong[14]^=1;boolean refused=false;try{Pair.receive(wrong);}catch(IOException e){refused=true;}yes(refused,"a wrong code got an answer");
+            yes(Arrays.equals(data,Pair.receive(code)),"data changed");t.join(5000);yes(!t.isAlive()&&bad[0]==null,"sender "+bad[0]);
+            boolean once=false;try{Pair.receive(code);}catch(IOException e){once=true;}yes(once,"the code works twice");
+            byte[] far=code.clone();far[0]=8;far[1]=8;far[2]=8;far[3]=8;boolean local=false;try{Pair.receive(far);}catch(IOException e){local="address".equals(e.getMessage());}yes(local,"a code led to the internet");
+            same(null,Pair.read("ABC"));same(null,Pair.read("UUUU-UUUU-UUUU-UUUU-UUUU-UUUU"));
+        });
+        check("network rule: only unknown networks turn the VPN on, a hand wins",()->{
+            same("Кафе: у дома",Nets.pick("802-3-ethernet:Кабель\n802-11-wireless:Кафе\\: у дома\ntun:vela0\n",false));same("Кабель",Nets.pick("802-3-ethernet:Кабель\n",false));same("Home 2",Nets.pick("\r\nHome 2\r\n",true));same("",Nets.pick("tun:vela0",false));
+            same(Nets.CONNECT,Nets.decide(false,App.OFF,false,true));same(Nets.NOTHING,Nets.decide(false,App.ON,false,true));same(Nets.DISCONNECT,Nets.decide(true,App.ON,true,true));
+            same(Nets.NOTHING,Nets.decide(true,App.ON,false,true));same(Nets.NOTHING,Nets.decide(true,App.ON,true,false));same(Nets.NOTHING,Nets.decide(true,App.OFF,true,true));
+        });
+        linux("a folder that the user can write to is not called safe",()->{
+            File dir=new File(home.getParentFile(),"place");new File(dir,"runtime/bin").mkdirs();for(String f:new String[]{"Vela.jar","xray","sing-box","runtime/bin/java"})new File(dir,f).createNewFile();new File(dir,"lib").mkdirs();new File(dir,"runtime/lib").mkdirs();
+            yes(!Place.closed(dir),"an open folder is called safe");yes(!Place.closed(new File("/nowhere/vela")),"a missing one too");
         });
         check("proxy mode: a taken port is refused, the system proxy is not touched",()->{
             try(ServerSocket busy=new ServerSocket(0,1,InetAddress.getByName("127.0.0.1"))){

@@ -688,7 +688,7 @@ abstract class Panels extends Features {
     }
     void about(){
         Sheet p=new Sheet("О Vela");
-        p.note("Версия 5.2.0 · Android · Xray-core 26.12.22 · sing-box 1.14.11-vela.1\n\nVela работает с твоими серверами. Ключи и подписки хранятся на устройстве в зашифрованном виде. Приложение не содержит рекламы и аналитики.");
+        p.note("Версия 5.3.0 · Android · Xray-core 26.12.22 · sing-box 1.14.11-vela.1\n\nVela работает с твоими серверами. Ключи и подписки хранятся на устройстве в зашифрованном виде. Приложение не содержит рекламы и аналитики.");
         fill(p.body,new SupportCard(this));space(p.body,16);
         p.note("Пинг показывает время HTTPS-запроса через сервер. В режиме строгой приватности проверка запускается вручную. Ошибка проверки не всегда означает, что VPN не работает.");
         p.note("Счётчики за сеанс приблизительные. Они включают запросы проверки. Чтобы блокировать трафик даже при остановке приложения, включи системную защиту в разделе «Защита при обрыве».");
@@ -917,6 +917,7 @@ abstract class Panels extends Features {
             s.group("Проверка туннеля");
             s.note(routes==Shield.FULL?"IPv4, IPv6 и DNS на этом телефоне направлены в VPN.":routes==Shield.PARTIAL?
                 "Не весь трафик направлен в VPN. Переподключись и проверь ещё раз.":"Android не показал маршруты VPN.");
+            s.item("shield","Проверка на утечки","IP, IPv6 и DNS одной кнопкой",this::leakPanel);
             s.item("globe","Проверить в браузере","Сторонний сайт ipleak.net",()->{
                 try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://ipleak.net/")));}
                 catch(RuntimeException e){app.message("Не удалось открыть браузер");}
@@ -1228,6 +1229,11 @@ abstract class Panels extends Features {
         });
         if(Build.VERSION.SDK_INT>=29&&!app.privateMode())option(s,"server","Сервер и статус","Скрыты при защите входа","tileDetails",false,this::connection);
         option(s,"bolt","Автовыбор при подключении","По стабильности","stableConnect",false,this::connection);
+        option(s,"server","Умный выбор","По прошлым проверкам в это время и в такой сети",Habit.ON,false,this::connection);
+        if(app.prefs.getBoolean(Habit.ON,false)){
+            s.note("Vela учится на обычных проверках пинга: чем чаще ты их запускаешь, тем точнее выбор. Память хранится только на этом устройстве.");
+            if(app.habit.count()>0)s.item("trash","Забыть, что запомнено",null,()->{app.habit.clear();app.message("Готово");});
+        }
         s.note("Кнопка подключения выбирает сервер из текущей группы по трём и более замерам. Последний должен быть успешным и не старше 15 минут. Новые проверки не запускаются.");
         if(app.lite())s.item("ping","Скорость в уведомлении","Скрыта в лёгком режиме",this::memoryPanel);
         else option(s,"ping","Скорость в уведомлении","Загрузка и отдача","noticeSpeed",true,this::connection);
@@ -1560,7 +1566,7 @@ abstract class Panels extends Features {
         p.item("globe","Язык · Language",app.prefs.getBoolean("en",false)?"English":"Русский",()->{
             app.prefs.edit().putBoolean("en",!app.prefs.getBoolean("en",false)).apply();recreate();
         });
-        p.item("info","О приложении","Vela 5.2.0 · Данные и лицензии",this::about);
+        p.item("info","О приложении","Vela 5.3.0 · Данные и лицензии",this::about);
         p.item("palette","Интерфейс","Тема, обои, часы и кнопки",this::stylePanel);
         p.item("ping","Тест скорости","Cloudflare · 5 MiB",this::speedMenu);
         gather(page,a.card);

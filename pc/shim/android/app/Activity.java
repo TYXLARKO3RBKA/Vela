@@ -26,6 +26,9 @@ public class Activity extends ContextWrapper {
     public void setIntent(Intent i){intent=i;}
     public void runOnUiThread(Runnable r){if(Looper.myLooper()!=null)r.run();else main.post(r);}
     public boolean isFinishing(){return finishing;}
+    /** Set while the same screen is built again. */
+    public boolean changing;
+    public boolean isChangingConfigurations(){return changing;}
     public boolean isDestroyed(){return destroyed;}
     public void finish(){finishing=true;io.vela.client.Desk.finished();}
     public void recreate(){main.post(io.vela.client.Desk::recreate);}

@@ -15,6 +15,8 @@ final class Host {
     static boolean locked(App app){return app.lockdown;}
     static void settings(Ui ui,Ui.Sheet page){}
     static void guard(Ui ui){}
+    /** False where only programs with a proxy setting are protected. */
+    static boolean everything(App app){return true;}
     /** The wide home screen exists only on a computer. */
     static boolean deck(Main m){return false;}
     static Object deck(Main m,android.widget.LinearLayout body){return null;}

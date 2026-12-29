@@ -69,6 +69,14 @@ public final class Decks {
         look("c1-chain",941,503,App.ON);check("a silent chain is told about",Desk.main.hint.isShown());
         Desk.main.chainHelp();Shots.shot("c2-help");Shots.closeSheets();
         app.state=App.OFF;app.started=0;app.update(d->{d.hop="";return "";});Shots.settle(600);
+        app.prefs.edit().putInt(Voyage.DAYS,70).commit();
+        for(int i=0;i<4;i++){app.prefs.edit().putInt(Voyage.BOAT,i).putInt(Voyage.PLACE,i).putInt(Mate.WEAR,i==0?0:5+i).commit();look("m"+i,960,700,i==0?App.OFF:App.ON,"glass",0,"palette",4,"mode",i==2?1:2);}
+        Desk.main.matePanel();Shots.settle(1500);Shots.shot("m4-panel");Shots.closeSheets();
+        app.state=App.ON;app.started=android.os.SystemClock.elapsedRealtime()-65000;Shots.size(Mini.WIDE,Mini.HIGH);Desk.mini(true);Shots.settle(500);Shots.shot("m5-mini");
+        check("the small window has its button",seen("Большое окно")!=null&&seen("Настройки")==null);
+        Shots.size(1200,760);click("Большое окно");check("and opens the big one",!Desk.small&&seen("Мини-окно")!=null);
+        app.state=App.OFF;app.started=0;Desk.main.vaultMenu();Shots.shot("m6-vault");Shots.closeSheets();Desk.main.pinPanel();Shots.shot("m7-pin");Shots.closeSheets();
+        Nets.panel(Desk.main);Shots.shot("m8-nets");Shots.closeSheets();Place.panel(Desk.main);Shots.shot("m9-place");Shots.closeSheets();
         acts();System.exit(bad?1:0);
     }
 }

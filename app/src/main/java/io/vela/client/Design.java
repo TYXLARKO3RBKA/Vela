@@ -1044,14 +1044,27 @@ abstract class Design extends HomeEditor {
         s.note("Спит, пока VPN выключен, и плывёт под парусом, когда включён. Если связь пропала, грустит. Нажми, чтобы погладить.");
         boolean[] shown={mateShown()};
         flip(s.body,"person","На главном экране","В лёгком режиме и в режиме одной кнопки его нет",shown,()->{});
-        int[] wear={Tuning.index(app.prefs,Mate.WEAR,Mate.WEARS.length)},coat={Tuning.index(app.prefs,Mate.COAT,Mate.COATS.length)};
-        s.group("Наряд");chips(s.body,Mate.WEARS,3,wear,()->he.dress(wear[0],coat[0]));
+        int[] wear={Tuning.index(app.prefs,Mate.WEAR,Mate.WEARS.length)},coat={Tuning.index(app.prefs,Mate.COAT,Mate.COATS.length)},
+            boat={Tuning.index(app.prefs,Voyage.BOAT,Voyage.BOATS.length)},place={Tuning.index(app.prefs,Voyage.PLACE,Voyage.PLACES.length)};
+        int days=Voyage.days(app.prefs),next=Voyage.next(days);int[] had={wear[0],boat[0],place[0]};
+        s.group(tr("Дней в море")+" · "+days);
+        s.note(next==0?"Открыто всё, морячок обошёл весь свет.":tr("День засчитывается, когда VPN подключился. Следующая находка через")+" "+(next-days)+" "+tr("дн."));
+        s.group("Наряд");chips(s.body,locked(Mate.WEARS,Voyage.HAT,days),3,wear,()->he.dress(wear[0],coat[0]));
+        s.group("Лодка");chips(s.body,locked(Voyage.BOATS,Voyage.BOATING,days),2,boat,()->he.world(boat[0],place[0]));
+        s.group("Где плывёт");chips(s.body,locked(Voyage.PLACES,Voyage.SIGHT,days),2,place,()->he.world(boat[0],place[0]));
         s.group("Цвет");chips(s.body,Mate.COATS,2,coat,()->he.dress(wear[0],coat[0]));
         s.submit("Сохранить",()->{
-            app.prefs.edit().putInt(Mate.WEAR,wear[0]).putInt(Mate.COAT,coat[0]).apply();
+            // Anything may be tried on here, but only what is open is kept.
+            boolean early=!Voyage.open(Voyage.HAT,wear[0],days)||!Voyage.open(Voyage.BOATING,boat[0],days)||!Voyage.open(Voyage.SIGHT,place[0],days);
+            if(!Voyage.open(Voyage.HAT,wear[0],days))wear[0]=had[0];if(!Voyage.open(Voyage.BOATING,boat[0],days))boat[0]=had[1];if(!Voyage.open(Voyage.SIGHT,place[0],days))place[0]=had[2];
+            app.prefs.edit().putInt(Mate.WEAR,wear[0]).putInt(Mate.COAT,coat[0]).putInt(Voyage.BOAT,boat[0]).putInt(Voyage.PLACE,place[0]).apply();
+            if(early)app.pendingMessage=tr("Это ещё не открыто. Плавай дальше");
             if(shown[0]!=mateShown())showMate(shown[0]);
             recreate();
         });s.show();
+    }
+    private String[] locked(String[] names,int[] need,int days){
+        String[] out=names.clone();for(int i=0;i<out.length;i++)if(!Voyage.open(need,i,days))out[i]=tr(names[i])+" · "+need[i]+" "+tr("дн.");return out;
     }
     void fontPanel(){
         Sheet s=new Sheet("Шрифт");int now=Fonts.choice(app);

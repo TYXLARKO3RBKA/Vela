@@ -1,4 +1,4 @@
-name: Vela on Windows
+name: Vela on Windows and Linux
 # Builds the desktop packages and tries the Windows one on a real Windows: window, mouse, tunnel, proxy.
 # The server runs on the same machine. No keys or servers of anybody are used.
 on:
@@ -25,13 +25,23 @@ jobs:
           cp=$(ls libs/pc/*.jar libs/json.jar libs/zxing.jar third-party/*.jar | paste -sd:)
           mkdir -p out/test
           javac --release 21 -nowarn -encoding UTF-8 -proc:none -cp "build/pc/classes:$cp" -d out/test pc/test/io/vela/client/*.java
-          cp build/pc/Vela-*-windows-x64.zip pc/test/window.ps1 out/
+          cp build/pc/Vela-*-windows-x64.zip build/pc/Vela-*-linux-x64.tar.gz pc/test/window.ps1 pc/test/install-linux.sh out/
           sha256sum build/pc/Vela-*-{linux-x64.tar.gz,windows-x64.zip}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: package
           path: out/
           retention-days: 3
+  linux:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+          path: in
+      - run: bash in/install-linux.sh in
   windows:
     needs: package
     runs-on: windows-2025

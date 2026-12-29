@@ -275,7 +275,10 @@ final class Vault {
         c.init(Cipher.DECRYPT_MODE,k,new GCMParameterSpec(128,raw,0,12));
         return c.doFinal(raw,12,raw.length-12);
     }
+    /** Set while Vela was opened with the other code. Then the real file is neither read nor written. */
+    volatile boolean decoy;
     synchronized Data load()throws Exception{
+        if(decoy)return new Data();
         byte[] raw=record();
         if(raw==null){
             if(fingerprint!=null)throw new IOException();
@@ -378,6 +381,7 @@ final class Vault {
         System.arraycopy(data,0,result,12,data.length);return result;
     }
     synchronized void save(Data d)throws Exception{
+        if(decoy)return;
         byte[] previous=record();
         if(opened&&!Arrays.equals(fingerprint,previous==null?null:digest(previous)))
             throw new IOException("Vault changed; reload before writing");
