@@ -20,6 +20,10 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: robolectric-${{ hashFiles('tests/android/pom.xml') }}
       - name: Inspect source and run Android regression tests without signing secrets
         shell: bash
         run: |

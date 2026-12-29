@@ -28,12 +28,8 @@ final class Autostart {
         String dir=Session.folder.getCanonicalPath();
         if(Session.WINDOWS){
             known=null;
-            if(!on){if(reg("delete",RUN,"/v","Vela","/f")!=0)throw new IOException();return;}
             // The quotes must reach the registry, or a folder with a space in its name breaks the start.
-            Process p=new ProcessBuilder(Session.power("$ErrorActionPreference='Stop';Set-ItemProperty 'HKCU:"+RUN.substring(4)+"' Vela '\""+dir.replace("'","''")+"\\Vela.cmd\" --hidden'"))
-                .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
-            if(!p.waitFor(20,TimeUnit.SECONDS)){p.destroyForcibly();throw new IOException();}
-            if(p.exitValue()!=0)throw new IOException();
+            if((on?reg("add",RUN,"/v","Vela","/t","REG_SZ","/f","/d","\\\""+dir+"\\Vela.cmd\\\" --hidden"):reg("delete",RUN,"/v","Vela","/f"))!=0)throw new IOException();
             return;
         }
         Path p=file();

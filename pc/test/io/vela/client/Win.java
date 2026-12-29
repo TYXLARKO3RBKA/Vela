@@ -104,6 +104,7 @@ public final class Win {
             app.prefs.edit().putInt(Host.MODE,0).putBoolean(Host.SYSTEM,false).commit();
         });
         Checks.check("start with the system: written and removed",()->{
+            for(int i=0;i<5;i++){Autostart.set(true);Checks.yes(Autostart.on(),"not set");Autostart.set(false);Checks.yes(!Autostart.on(),"left");}
             Autostart.set(true);Checks.yes(Autostart.on(),"not set");String s=wait("(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run').Vela");Checks.yes(s.contains("Vela.cmd\" --hidden"),s);
             Autostart.set(false);Checks.yes(!Autostart.on(),"left");
         });
