@@ -36,12 +36,13 @@ public final class Win {
         dir.mkdirs();File exe=new File(dir,"server.exe");Files.copy(new File(program,"xray.exe").toPath(),exe.toPath(),StandardCopyOption.REPLACE_EXISTING);
         List<String> keys=new ArrayList<>();for(String s:run(20,exe.getPath(),"x25519").split("\\R")){String v=s.substring(s.lastIndexOf(':')+1).trim();if(v.matches("[A-Za-z0-9_-]{43}"))keys.add(v);}
         String me;try(DatagramSocket s=new DatagramSocket()){s.connect(InetAddress.getByName("1.1.1.1"),443);me=s.getLocalAddress().getHostAddress();}
+        Files.copy(Path.of(System.getenv("SystemRoot"),"System32","curl.exe"),new File(dir,"direct.exe").toPath(),StandardCopyOption.REPLACE_EXISTING);
         int port=24443;String id=UUID.randomUUID().toString();log=new File(dir,"access.txt");Files.deleteIfExists(log.toPath());
         JSONObject in=new JSONObject().put("listen","0.0.0.0").put("port",port).put("protocol","vless")
             .put("settings",new JSONObject().put("decryption","none").put("clients",new JSONArray().put(new JSONObject().put("id",id).put("flow","xtls-rprx-vision"))))
             .put("streamSettings",new JSONObject().put("network","tcp").put("security","reality").put("realitySettings",new JSONObject().put("dest","1.1.1.1:443")
                 .put("serverNames",new JSONArray().put("one.one.one.one")).put("privateKey",keys.get(0)).put("shortIds",new JSONArray().put("a1b2c3d4"))));
-        JSONObject cfg=new JSONObject().put("log",new JSONObject().put("loglevel","warning").put("access",log.getPath()).put("error",new File(dir,"error.txt").getPath()))
+        JSONObject cfg=new JSONObject().put("log",new JSONObject().put("loglevel","debug").put("access",log.getPath()).put("error",new File(dir,"error.txt").getPath()))
             .put("inbounds",new JSONArray().put(in)).put("outbounds",new JSONArray().put(new JSONObject().put("protocol","freedom")));
         File file=new File(dir,"server.json");Files.writeString(file.toPath(),cfg.toString());
         server=new ProcessBuilder(exe.getPath(),"run","-c",file.getPath()).redirectErrorStream(true).redirectOutput(new File(dir,"server.txt")).start();Thread.sleep(1500);
@@ -50,11 +51,11 @@ public final class Win {
     }
     /** What the parts say when the traffic does not pass. The keys here live only as long as the machine. */
     private static void look()throws Exception{
-        for(String n:new String[]{"access.txt","error.txt","server.txt"}){File f=new File(log.getParentFile(),n);String t=f.exists()?Files.readString(f.toPath()):"-";System.out.println("     "+n+": "+t.substring(Math.max(0,t.length()-1800)).replace("\n","\n       "));}
-        System.out.println("     by number: "+run(25,"curl.exe","-sS","-m","15","-o","NUL","-w","%{http_code}","https://1.1.1.1/cdn-cgi/trace")+", http: "+run(25,"curl.exe","-sS","-m","15","-o","NUL","-w","%{http_code}","http://1.1.1.1/"));
-        Benchmark b=Desk.port(Checks.app().tunnel);
-        System.out.println("     past the adapter: "+run(25,"curl.exe","-sS","-m","15","-o","NUL","-w","%{http_code}","-x","socks5h://vela:"+b.secret+"@127.0.0.1:"+b.port,"https://www.gstatic.com/generate_204"));
-        System.out.println("     routes: "+power("Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0'|%{\"$($_.InterfaceAlias) $($_.NextHop) $($_.RouteMetric)+$($_.InterfaceMetric)\"}").replaceAll("\\s*\\R","; "));
+        String[] curl={"-sS","-m","8","-o","NUL","-w","%{http_code} %{local_ip} %{remote_ip}"};String dir=log.getParent();
+        System.out.println("     left out of the tunnel: "+run(12,dir+"\\direct.exe",curl[0],curl[1],curl[2],curl[3],curl[4],curl[5],curl[6],"https://1.1.1.1/cdn-cgi/trace").replaceAll("\\R"," "));
+        System.out.println("     inside: "+run(12,"curl.exe",curl[0],curl[1],curl[2],curl[3],curl[4],curl[5],curl[6],"http://1.1.1.1/").replaceAll("\\R"," "));
+        System.out.println("     routes: "+power("Get-NetRoute -DestinationPrefix '0.0.0.0/0'|%{\"$($_.InterfaceAlias) $($_.NextHop) $($_.RouteMetric)+$($_.InterfaceMetric)\"}").replaceAll("\\s*\\R","; "));
+        for(String n:new String[]{"error.txt"}){File f=new File(dir,n);String t=f.exists()?Files.readString(f.toPath()):"-";System.out.println("     "+n+": "+t.substring(Math.max(0,t.length()-7000)).replace("\n","\n       "));}
     }
     private static void step(String s)throws Exception{Checks.app().startService(new android.content.Intent(Checks.app(),Tunnel.class).setAction(s));}
     private static void until(int seconds,int state)throws Exception{
@@ -69,7 +70,7 @@ public final class Win {
         Shots.boot(home);Shots.size(1000,700);Shots.window();App app=Desk.app;
         if(seed)link+="\n"+Tour.link(2,"Хельсинки")+"\n"+Tour.link(3,"Франкфурт")+"\n"+Tour.link(4,"Варшава");
         app.acceptBatch(Profile.review(link),false,null);Checks.until("saved",()->!app.busy&&app.data.current()!=null);
-        app.prefs.edit().putStringSet("excluded",new HashSet<>(Set.of("server.exe"))).commit();
+        app.prefs.edit().putStringSet("excluded",new HashSet<>(Set.of("server.exe","direct.exe"))).commit();
         if(seed){app.prefs.edit().putInt("updateDaily",2).putBoolean("notified",true).commit();android.content.Context.flush();System.out.println("seeded "+app.data.entries.size());System.exit(0);}
 
         System.out.println("before: web "+web()+", adapters "+wait("(Get-NetAdapter|Where Status -eq Up).Name -join ','"));
@@ -90,7 +91,7 @@ public final class Win {
             Checks.yes(wait("(Get-NetAdapter vela0).Status").contains("Up"),"the tunnel went away");until(60,App.ON);int before=served();Checks.same("204",web());Checks.yes(served()>before,"past the server");
         });
         Checks.check("after a disconnect the usual network is back",()->{
-            step(Tunnel.STOP);until(40,App.OFF);Checks.turn(1500);Checks.yes(!wait("(Get-NetAdapter).Name -join ','").contains("vela0"),"adapter left");
+            if(app.state!=App.OFF)step(Tunnel.STOP);until(40,App.OFF);Checks.turn(1500);Checks.yes(!wait("(Get-NetAdapter).Name -join ','").contains("vela0"),"adapter left");
             int before=served();Checks.same("204",web());Checks.same(before,served());Checks.same("0",wait("@(Get-Process xray,sing-box -ErrorAction SilentlyContinue).Count"));
         });
         Checks.check("proxy mode: the system setting is made and given back",()->{
