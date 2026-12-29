@@ -61,6 +61,7 @@ public final class Desk {
         Context.home=home;android.security.keystore.KeyBox.install(new File(home,"keys"));
     }
     public static void main(String[] args)throws Exception{
+        if(args.length==1&&args[0].equals(Draw.TRY)){Draw.attempt();return;}
         Session.folder=folder();prepare(home());
         if(args.length>0&&args[0].equals("--help")){System.out.println("Vela "+VERSION+"\n  vela              открыть окно\n  vela --on         подключить\n  vela --off        отключить\n  vela --toggle     переключить\n  vela --status     состояние одной строкой\n  vela --hidden     запустить без окна\n  vela --quit       закрыть Vela");return;}
         only=FileChannel.open(new File(Context.home,"lock").toPath(),StandardOpenOption.CREATE,StandardOpenOption.WRITE);
@@ -99,7 +100,7 @@ public final class Desk {
         window.setTitle("Vela");
         // An empty window has no picture to draw into, and the simple renderer does not survive that.
         window.setContentSize(440,880);
-        boolean raster=Boolean.getBoolean("vela.raster");
+        boolean raster=Boolean.getBoolean("vela.raster")||!Draw.fast();
         if(!raster)try{window.setLayer(new LayerGLSkija());}catch(RuntimeException|LinkageError e){raster=true;}
         if(raster)window.setLayer(new LayerRasterSkija());
         scale=window.getScreen()==null?1:window.getScreen().getScale();
@@ -206,7 +207,7 @@ public final class Desk {
         if(e instanceof EventFrameSkija){
             wanted=inside=false;Surface s=((EventFrameSkija)e).getSurface();
             if(s.getWidth()!=width||s.getHeight()!=height)size(s.getWidth(),s.getHeight());
-            frame(s.getCanvas());
+            frame(s.getCanvas());Draw.done();
             if(inside||ValueAnimator.busy())redraw();
         }else if(e instanceof EventWindowResize){
             EventWindowResize r=(EventWindowResize)e;size(r.getContentWidth(),r.getContentHeight());

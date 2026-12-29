@@ -21,7 +21,7 @@ public final class Win {
         if(!p.waitFor(seconds,TimeUnit.SECONDS)){p.destroyForcibly();return "timeout "+out;}
         t.join(2000);return out.toString().trim();
     }
-    static String power(String job)throws Exception{return run(40,System.getenv("SystemRoot")+"\\System32\\WindowsPowerShell\\v1.0\\powershell.exe","-NoProfile","-NonInteractive","-Command",job);}
+    static String power(String job)throws Exception{return run(40,Session.power(job).toArray(new String[0]));}
     /** The interface thread must go on while a program is waited for. */
     static String web(String... more)throws Exception{
         List<String> c=new ArrayList<>(List.of("curl.exe","-sS","-m","20","-o","NUL","-w","%{http_code}"));c.addAll(List.of(more));c.add("https://www.gstatic.com/generate_204");
@@ -48,6 +48,14 @@ public final class Win {
         System.out.println("server "+(server.isAlive()?"runs":"FAILED "+Files.readString(new File(dir,"server.txt").toPath())));
         return "vless://"+id+"@"+me+":"+port+"?type=tcp&security=reality&flow=xtls-rprx-vision&sni=one.one.one.one&fp=chrome&pbk="+keys.get(1)+"&sid=a1b2c3d4#Test%20server";
     }
+    /** What the parts say when the traffic does not pass. The keys here live only as long as the machine. */
+    private static void look()throws Exception{
+        for(String n:new String[]{"access.txt","error.txt","server.txt"}){File f=new File(log.getParentFile(),n);String t=f.exists()?Files.readString(f.toPath()):"-";System.out.println("     "+n+": "+t.substring(Math.max(0,t.length()-1800)).replace("\n","\n       "));}
+        System.out.println("     by number: "+run(25,"curl.exe","-sS","-m","15","-o","NUL","-w","%{http_code}","https://1.1.1.1/cdn-cgi/trace")+", http: "+run(25,"curl.exe","-sS","-m","15","-o","NUL","-w","%{http_code}","http://1.1.1.1/"));
+        Benchmark b=Desk.port(Checks.app().tunnel);
+        System.out.println("     past the adapter: "+run(25,"curl.exe","-sS","-m","15","-o","NUL","-w","%{http_code}","-x","socks5h://vela:"+b.secret+"@127.0.0.1:"+b.port,"https://www.gstatic.com/generate_204"));
+        System.out.println("     routes: "+power("Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0'|%{\"$($_.InterfaceAlias) $($_.NextHop) $($_.RouteMetric)+$($_.InterfaceMetric)\"}").replaceAll("\\s*\\R","; "));
+    }
     private static void step(String s)throws Exception{Checks.app().startService(new android.content.Intent(Checks.app(),Tunnel.class).setAction(s));}
     private static void until(int seconds,int state)throws Exception{
         long end=System.nanoTime()+seconds*1_000_000_000L;while(Checks.app().state!=state){if(System.nanoTime()>end)throw new AssertionError("wanted "+state+" state="+Checks.app().state+" "+Checks.app().lastError);Checks.turn(30);}
@@ -72,7 +80,7 @@ public final class Win {
         });
         Checks.check("whole computer: the tunnel comes up and carries the traffic",()->{
             step(Tunnel.START);until(100,App.ON);System.out.println("     "+wait("Get-NetAdapter vela0|Select Name,Status,InterfaceDescription|Format-List|Out-String").replaceAll("\\s+"," "));
-            int before=served();Checks.same("204",web());Checks.yes(served()>before,"the request went past the server");
+            int before=served();String got=web();if(!got.equals("204"))look();Checks.same("204",got);Checks.yes(served()>before,"the request went past the server");
             Checks.yes(wait("(Resolve-DnsName github.com -Type A -DnsOnly|Select -First 1).IPAddress").matches("(?s).*\\d+\\.\\d+.*"),"no names");
             Desk.main.page(0);long end=System.nanoTime()+15_000_000_000L;while(app.rx==0&&System.nanoTime()<end){web();Checks.turn(300);}Checks.yes(app.rx>0,"the counter stands");System.out.println("     rx "+app.rx+" tx "+app.tx);
         });

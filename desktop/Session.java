@@ -89,6 +89,14 @@ final class Session implements AutoCloseable {
         if(name.isEmpty()||ps.exitValue()!=0)throw new IOException();
         return name;
     }
+    /**
+     * Windows gives a program one line, and quotes inside a script get lost on the way there.
+     * The encoded form has none, so paths with spaces and scripts with quotes arrive unchanged.
+     */
+    static List<String> power(String script){
+        return List.of(System.getenv("SystemRoot")+"\\System32\\WindowsPowerShell\\v1.0\\powershell.exe","-NoLogo","-NoProfile","-NonInteractive","-EncodedCommand",
+            Base64.getEncoder().encodeToString(("$ProgressPreference='SilentlyContinue';"+script).getBytes(StandardCharsets.UTF_16LE)));
+    }
     static JSONObject worker(Profile p,Bridge bridge,String ip,String iface)throws Exception{
         // The relay for AmneziaWG and a changing port exist only on Android.
         if(p.awg!=null||p.tuic!=null&&p.tuic.contains("\"server_ports\""))throw new IOException("Not supported on this system");

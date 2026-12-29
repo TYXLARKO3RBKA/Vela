@@ -24,7 +24,7 @@ final class SystemProxy {
     private static boolean kde(){return String.valueOf(System.getenv("XDG_CURRENT_DESKTOP")).contains("KDE");}
     private static final String WIN="HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
     private static String power(String job)throws Exception{
-        return shell.run(List.of(System.getenv("SystemRoot")+"\\System32\\WindowsPowerShell\\v1.0\\powershell.exe","-NoProfile","-NonInteractive","-Command","$ErrorActionPreference='Stop';$k='"+WIN+"';"+job),null);
+        return shell.run(Session.power("$ErrorActionPreference='Stop';$k='"+WIN+"';"+job),null);
     }
     private static final String TELL="Add-Type -Name N -Namespace V -MemberDefinition '[DllImport(\"wininet.dll\")]public static extern bool InternetSetOption(IntPtr h,int o,IntPtr b,int l);';[void][V.N]::InternetSetOption(0,39,0,0);[void][V.N]::InternetSetOption(0,37,0,0)";
     static synchronized void on(App app,int port)throws Exception{

@@ -46,8 +46,8 @@ jobs:
           path: in
       - name: Unpack
         run: |
-          Expand-Archive (Get-ChildItem in/Vela-*-windows-x64.zip) C:\V
-          $p=(Get-ChildItem C:\V -Directory)[0].FullName; "PROGRAM=$p" >> $env:GITHUB_ENV
+          Expand-Archive (Get-ChildItem in/Vela-*-windows-x64.zip) "C:\My Apps"
+          $p=(Get-ChildItem "C:\My Apps" -Directory)[0].FullName; "PROGRAM=$p" >> $env:GITHUB_ENV
           New-Item -ItemType Directory C:\out,C:\t | Out-Null
           Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version | Format-List
       - name: Interface and logic
@@ -62,15 +62,20 @@ jobs:
         timeout-minutes: 8
         run: |
           $cp="$env:PROGRAM\Vela.jar;$env:PROGRAM\lib\*;$PWD\in\test"
-          & "$env:PROGRAM\runtime\bin\java.exe" "-Dstdout.encoding=UTF-8" -Xmx384m -cp $cp io.vela.client.Win $env:PROGRAM C:\t\win\vela check
+          & "$env:PROGRAM\runtime\bin\java.exe" "-Dstdout.encoding=UTF-8" -Xmx384m -cp $cp io.vela.client.Win "$env:PROGRAM" C:\t\win\vela check
       - name: The window
         if: always()
         timeout-minutes: 6
         run: |
           Get-Process xray,sing-box,server,javaw -ErrorAction SilentlyContinue | Stop-Process -Force
           $cp="$env:PROGRAM\Vela.jar;$env:PROGRAM\lib\*;$PWD\in\test"
-          & "$env:PROGRAM\runtime\bin\java.exe" "-Dstdout.encoding=UTF-8" -Xmx384m -cp $cp io.vela.client.Win $env:PROGRAM "$env:LOCALAPPDATA\Vela5" seed
+          & "$env:PROGRAM\runtime\bin\java.exe" "-Dstdout.encoding=UTF-8" -Xmx384m -cp $cp io.vela.client.Win "$env:PROGRAM" "$env:LOCALAPPDATA\Vela5" seed
           & ./in/window.ps1 -Program $env:PROGRAM -Out C:\out\window
+      - name: Crash reports
+        if: always()
+        run: |
+          Get-ChildItem hs_err*.log -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $_.Name; Get-Content $_ | Select-Object -Skip 14 -First 45 }
+          Get-ChildItem C:\out\window -ErrorAction SilentlyContinue | Out-Null; Get-Content "$env:LOCALAPPDATA\Vela5\draw" -ErrorAction SilentlyContinue; exit 0
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:

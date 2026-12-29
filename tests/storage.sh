@@ -13,7 +13,7 @@ jar json.jar https://repo.maven.apache.org/maven2/org/json/json/20260719/json-20
 jar zxing.jar https://repo.maven.apache.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar 8d8064c1636fdaef7189dd9055c7d59950a8940a12f2293956446ec3c109fd82
 cp="$temp:$temp/*:third-party/*"
 j=app/src/main/java/io/vela/client
-javac --release 11 -encoding UTF-8 -cp "$cp" -d "$temp" "$j"/{Profile,Formats,Ovpn,Side,Awg,Crypt,Amnezia,Options,Bridge,Routes,Benchmark,Lang,Rate,Daylight}.java desktop/*.java tests/{ProtectedCopyTest,SubscriptionTest,ProfilesTest,FormatsTest,SmartTest}.java
+javac --release 11 -encoding UTF-8 -cp "$cp" -d "$temp" "$j"/{Profile,Formats,Ovpn,Side,Awg,Crypt,Amnezia,Options,Bridge,Routes,Benchmark,Lang,Rate,Daylight,Geo}.java desktop/*.java tests/{ProtectedCopyTest,SubscriptionTest,ProfilesTest,FormatsTest,SmartTest}.java
 for test in ProtectedCopyTest SubscriptionTest ProfilesTest FormatsTest;do
   java -Djava.awt.headless=true -cp "$cp" "io.vela.client.$test" "$temp"
 done

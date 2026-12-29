@@ -50,7 +50,7 @@ final class TunLine implements Line {
                 Files.writeString(note,s.getLocalPort()+" "+one+" "+two);cmd.add(note.toString());
                 StringBuilder args=new StringBuilder();for(String c:cmd.subList(1,cmd.size()))args.append(args.length()==0?"":" ").append('"').append(c).append('"');
                 String job="$ErrorActionPreference='Stop';Start-Process -FilePath '"+cmd.get(0).replace("'","''")+"' -ArgumentList '"+args.toString().replace("'","''")+"' -WorkingDirectory '"+Session.folder.getCanonicalPath().replace("'","''")+"' -Verb RunAs -WindowStyle Hidden";
-                child=new ProcessBuilder(System.getenv("SystemRoot")+"\\System32\\WindowsPowerShell\\v1.0\\powershell.exe","-NoProfile","-NonInteractive","-Command",job).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+                child=new ProcessBuilder(Session.power(job)).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
                 if(!child.waitFor(BOOT,TimeUnit.SECONDS)||child.exitValue()!=0)throw new Refused("Windows не дала права администратора. Подтверди запрос или включи режим прокси");
                 Socket got=null;long end=System.nanoTime()+20_000_000_000L;
                 while(got==null){
@@ -134,8 +134,7 @@ final class TunLine implements Line {
     private static final class WindowsCount {
         private final Process p;private volatile long[] last={0,0};
         WindowsCount()throws IOException{
-            p=new ProcessBuilder(System.getenv("SystemRoot")+"\\System32\\WindowsPowerShell\\v1.0\\powershell.exe","-NoProfile","-NonInteractive","-Command",
-                "while($true){$s=Get-NetAdapterStatistics -Name 'vela0' -ErrorAction SilentlyContinue;if($s){[Console]::Out.WriteLine(\"$($s.ReceivedBytes) $($s.SentBytes)\")};Start-Sleep -Seconds 1}").redirectError(ProcessBuilder.Redirect.DISCARD).start();
+            p=new ProcessBuilder(Session.power("while($true){$s=Get-NetAdapterStatistics -Name 'vela0' -ErrorAction SilentlyContinue;if($s){[Console]::Out.WriteLine(\"$($s.ReceivedBytes) $($s.SentBytes)\")};Start-Sleep -Seconds 1}")).redirectError(ProcessBuilder.Redirect.DISCARD).start();
             Thread t=new Thread(()->{try(BufferedReader r=new BufferedReader(new InputStreamReader(p.getInputStream(),StandardCharsets.US_ASCII))){
                 for(String s;(s=r.readLine())!=null;){String[] f=s.trim().split(" ");if(f.length==2&&f[0].matches("[0-9]{1,18}")&&f[1].matches("[0-9]{1,18}"))last=new long[]{Long.parseLong(f[0]),Long.parseLong(f[1])};}
             }catch(IOException e){}},"vela-count");t.setDaemon(true);t.start();
