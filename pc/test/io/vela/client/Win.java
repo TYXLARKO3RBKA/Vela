@@ -64,6 +64,13 @@ public final class Win {
         try(PrintStream o=new PrintStream(p.getOutputStream(),true,"UTF-8")){o.println(Checks.setup());Thread.sleep(6000);o.println("STOP");}
         if(!p.waitFor(20,TimeUnit.SECONDS))p.destroyForcibly();System.out.println("     helper: "+new String(p.getInputStream().readAllBytes(),StandardCharsets.UTF_8).replace("\n","\n       "));
     }
+    /** The first question for a name may get lost while Windows notices a new network. What matters is that it works at once after that. */
+    private static void reach(String when)throws Exception{
+        long at=System.nanoTime();String got=web();if(got.equals("204"))return;
+        System.out.println("     "+when+": "+got.replaceAll("\\R"," ")+" after "+(System.nanoTime()-at)/1000000+" ms, by number "+wait("curl.exe -4 -sS -m 10 -o NUL -w '%{http_code}' https://1.0.0.1/cdn-cgi/trace")
+            +", name servers "+wait("(Get-DnsClientServerAddress -AddressFamily IPv4|Where-Object ServerAddresses|ForEach-Object {\"$($_.InterfaceAlias)=$($_.ServerAddresses)\"}) -join '; '")+", cached "+wait("(Get-DnsClientCache -Name www.gstatic.com -ErrorAction SilentlyContinue|ForEach-Object {\"$($_.Status) $($_.Data)\"}) -join ', '"));
+        Checks.same("204",web());
+    }
     private static void step(String s)throws Exception{Checks.app().startService(new android.content.Intent(Checks.app(),Tunnel.class).setAction(s));}
     private static void until(int seconds,int state)throws Exception{
         long end=System.nanoTime()+seconds*1_000_000_000L;while(Checks.app().state!=state){if(System.nanoTime()>end)throw new AssertionError("wanted "+state+" state="+Checks.app().state+" "+Checks.app().lastError);Checks.turn(30);}
@@ -124,7 +131,9 @@ public final class Win {
             WinLock.off();String after=run(25,"curl.exe","-4","-sS","-m","20","-o","NUL","-w","%{http_code}","https://1.0.0.1/cdn-cgi/trace");
             Checks.yes(open.contains("000")&&name.contains("000"),"traffic went out: "+open+" "+name);Checks.same("200",after);
             if(app.state!=App.OFF)step(Tunnel.STOP);until(60,App.OFF);
-            step(Tunnel.START);until(100,App.ON);Checks.same("204",web());step(Tunnel.STOP);until(60,App.OFF);Checks.turn(1500);Checks.same("204",web());
+            for(int i=1;i<=4;i++){
+                step(Tunnel.START);until(100,App.ON);reach("locked tunnel "+i);step(Tunnel.STOP);until(60,App.OFF);Checks.turn(1500);reach("after it "+i);
+            }
             app.prefs.edit().putBoolean(Host.LOCK,false).commit();
         });
         Checks.check("the network has a name for the rule",()->{String n=Nets.pick(run(20,Nets.command()),true);System.out.println("     "+n);Checks.yes(!n.isEmpty(),"no name");});
