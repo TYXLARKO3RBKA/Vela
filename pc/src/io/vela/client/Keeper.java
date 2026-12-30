@@ -234,7 +234,10 @@ final class Keeper implements AutoCloseable {
         for(int i=0;i<120&&guard.isAlive();i++){
             if(NetworkInterface.getByInetAddress(InetAddress.getByName("172.29.203.1"))!=null){
                 // The filters let the tunnel through by its number, so on Windows they come after it. No server is contacted yet.
-                if(strict&&Session.WINDOWS)winLock.enable(Session.folder);
+                if(strict&&Session.WINDOWS)try{winLock.enable(Session.folder);}catch(Exception e){
+                    // Without the lock there must be no tunnel either: a later try would find it running and go on unprotected.
+                    Process g=guard;guard=null;Session.terminate(g);throw e;
+                }
                 say("TEST "+test.port+" "+test.secret);return;
             }
             Thread.sleep(100);

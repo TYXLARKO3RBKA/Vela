@@ -51,7 +51,7 @@ public final class App extends Application {
     void decoy(boolean on){
         if(vault.decoy==on)return;
         if(on&&state!=OFF)startService(new android.content.Intent(this,Tunnel.class).setAction(Tunnel.STOP));
-        vault.decoy=on;clearMeasurements();lastError="";
+        vault.side(on);busy=false;pendingMessage=null;Refresh.Run asked=deviceRequest;if(asked!=null)asked.cancel();clearMeasurements();lastError="";
         if(on){data=new Vault.Data();locked=false;changed();}else load();
     }
     /** Wi-Fi, mobile or another network. The name of the network is not read. */
@@ -113,13 +113,13 @@ public final class App extends Application {
         return privateMode()==enabled;
     }
     void load(){
-        busy=true;
+        busy=true;int side=vault.epoch;
         io.execute(()->{
             try {
                 Vault.Data read=vault.load();
-                ui.post(()->{data=read;busy=false;locked=false;changed();Expiry.sync(this);});
+                ui.post(()->{if(side!=vault.epoch)return;data=read;busy=false;locked=false;changed();Expiry.sync(this);});
             } catch(Exception ex) {
-                ui.post(()->{locked=true;busy=false;changed();});
+                ui.post(()->{if(side!=vault.epoch)return;locked=true;busy=false;changed();});
             }
         });
     }
@@ -191,12 +191,12 @@ public final class App extends Application {
     private void update(Change change,Runnable onSuccess,Runnable askDevice,Consumer<Profile.Report> showReport,boolean live){
         if(!(live?importable():editable()))return;
         Vault.Data copy=new Vault.Data(data);
-        busy=true;changed();
+        busy=true;int side=vault.epoch;changed();
         io.execute(()->{
             try {
                 String msg=change.apply(copy);
-                copy.settle();vault.save(copy);
-                ui.post(()->{
+                copy.settle();vault.save(copy,side);
+                ui.post(()->{if(side!=vault.epoch)return;
                     if(!data.selected.equals(copy.selected))rx=tx=0;
                     for(Vault.Entry e:copy.entries.values()){
                         Vault.Entry old=data.entries.get(e.id);
@@ -211,26 +211,26 @@ public final class App extends Application {
                     pingHints.keySet().retainAll(copy.entries.keySet());
                     if(!msg.isEmpty())message(msg);
                     changed();
-                    if(onSuccess!=null)ui.post(onSuccess);
+                    if(onSuccess!=null)ui.post(()->{if(side==vault.epoch)onSuccess.run();});
                 });
             }catch(CancellationException cancelled){
-                ui.post(()->{busy=false;changed();});
+                ui.post(()->{if(side!=vault.epoch)return;busy=false;changed();});
             }catch(ConsentNeeded pending){
-                ui.post(()->{busy=false;changed();pending.prompt.run();});
+                ui.post(()->{if(side!=vault.epoch)return;busy=false;changed();pending.prompt.run();});
             }catch(Profile.Rejected ex){
-                ui.post(()->{
+                ui.post(()->{if(side!=vault.epoch)return;
                     busy=false;changed();
                     if(showReport!=null)showReport.accept(ex.report);else message(ex.getMessage());
                 });
             }catch(Profile.DeviceRequired ex){
-                ui.post(()->{
+                ui.post(()->{if(side!=vault.epoch)return;
                     busy=false;changed();
                     if(askDevice!=null)askDevice.run();else message(ex.getMessage());
                 });
             }catch(Exception ex){
                 journal.add(Options.Event.ERROR);
                 String msg=ex instanceof Profile.Problem?ex.getMessage():ex instanceof java.net.UnknownHostException||ex instanceof java.net.SocketTimeoutException?"Сервер не отвечает. Проверь интернет и ссылку":"Не удалось сохранить данные. Проверь ссылку и доступ к сети";
-                ui.post(()->{busy=false;message(msg);changed();});
+                ui.post(()->{if(side!=vault.epoch)return;busy=false;message(msg);changed();});
             }
         });
     }
@@ -310,17 +310,19 @@ public final class App extends Application {
         // The service owns the VPN. Persist the choice on the same queue as all other writes.
         Vault.Data copy=new Vault.Data(data);
         copy.selected=target.id;
-        data=copy;
+        data=copy;int side=vault.epoch;
         io.execute(()->{
-            try { vault.save(copy); }
+            try { vault.save(copy,side); }
+            catch(java.util.concurrent.CancellationException other){}
             catch(Exception e){ui.post(()->message("Сервер переключён. Сохранить выбор для следующего запуска не удалось"));}
         });
     }
     /** Changes the first server of the chain under a running tunnel. */
     void chainLive(String id){
-        Vault.Data copy=new Vault.Data(data);copy.hop=id;data=copy;
+        Vault.Data copy=new Vault.Data(data);copy.hop=id;data=copy;int side=vault.epoch;
         io.execute(()->{
-            try{vault.save(copy);}
+            try{vault.save(copy,side);}
+            catch(java.util.concurrent.CancellationException other){}
             catch(Exception e){ui.post(()->message("Цепочка изменена. Сохранить её для следующего запуска не удалось"));}
         });
     }

@@ -29,6 +29,7 @@ public final class Quick extends AppWidgetProvider {
         return new Intent(c,Main.class).setAction(ACTION).putExtra("token",app.widgetTicket)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP);
     }
+    static void forget(App app){app.widgetTicket=null;app.widgetDeadline=0;}
     static boolean consume(App app,Intent intent){
         if(intent==null||!ACTION.equals(intent.getAction())||app.widgetTicket==null)return false;
         if(android.os.SystemClock.elapsedRealtime()>=app.widgetDeadline){app.widgetTicket=null;return false;}

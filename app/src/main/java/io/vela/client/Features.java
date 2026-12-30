@@ -58,16 +58,22 @@ abstract class Features extends Ui {
         LinearLayout go=button("Открыть",null,true,()->{});add(box,go,F,52);add(all,box,Math.min(320,getResources().getConfiguration().screenWidthDp-56),W);
         Runnable tryIt=()->{
             if(busy[0])return;
-            long left=Pin.wait(app.prefs,System.currentTimeMillis());if(left>0){say.setText(tr("Подожди")+" · "+left+" "+tr("с"));return;}
+            long left=Pin.wait(app.prefs,Pin.now(),Pin.boot(this));if(left>0){say.setText(tr("Подожди")+" · "+left+" "+tr("с"));return;}
             String code=field.getText().toString();field.getText().clear();if(!Pin.fits(code)){say.setText(tr("Код из 4–12 цифр"));return;}
             busy[0]=true;say.setText("…");
             new Thread(()->{
-                int got;try{got=Pin.check(app.prefs,code,System.currentTimeMillis());}catch(java.security.GeneralSecurityException e){got=Pin.WRONG;}
+                int got;try{got=Pin.check(app.prefs,code,Pin.now(),Pin.boot(this));}catch(java.security.GeneralSecurityException e){got=Pin.WRONG;}
                 int result=got;
                 app.ui.post(()->{
                     busy[0]=false;if(gate!=d||isDestroyed())return;
-                    if(result==Pin.WRONG){long wait=Pin.wait(app.prefs,System.currentTimeMillis());say.setText(wait>0?tr("Подожди")+" · "+wait+" "+tr("с"):tr("Неверный код"));return;}
-                    app.decoy(result==Pin.EMPTY);gate=null;d.dismiss();opened();
+                    if(result==Pin.WRONG){long wait=Pin.wait(app.prefs,Pin.now(),Pin.boot(this));say.setText(wait>0?tr("Подожди")+" · "+wait+" "+tr("с"):tr("Неверный код"));return;}
+                    boolean empty=result==Pin.EMPTY,other=empty||app.vault.decoy;
+                    // Windows and plans of one side must not open on the other: they show and change its servers.
+                    if(other){deferred=null;for(Dialog x:new ArrayList<>(sheets))x.dismiss();sheets.clear();forgetPlans();}
+                    gate=null;d.dismiss();
+                    if(empty||!app.prefs.getBoolean("gate",false)){app.decoy(empty);opened();}
+                    // Both locks are on: the main code alone is not enough.
+                    else auth(()->{app.decoy(false);opened();},this::finish);
                 });
             },"vela-pin").start();
         };
@@ -83,10 +89,16 @@ abstract class Features extends Ui {
         Sheet s=new Sheet("Код входа");protectSecret(s.dialog.getWindow());
         if(Pin.on(app.prefs)){
             s.note("Vela спрашивает код при каждом открытии. Второй код открывает пустую Vela без серверов и выключает VPN.");
-            s.item("trash","Выключить код",app.vault.decoy?"Сначала открой Vela основным кодом":"Vela будет открываться сразу",a.bad,null,()->{
-                if(app.vault.decoy){app.message("Сначала открой Vela основным кодом");return;}
-                if(Pin.remove(app.prefs)){Quick.update(app);app.message("Код выключен");}else app.message("Не удалось сохранить настройку");
-            });s.show();return;
+            if(app.vault.decoy){s.note("Сначала открой Vela основным кодом");s.show();return;}
+            EditText now=codeField("Основной код");fill(s.body,now);space(s.body,10);s.beforeClose=()->clearField(now);
+            add(s.body,button("Выключить код",null,true,()->{
+                String code=now.getText().toString();now.getText().clear();long left=Pin.wait(app.prefs,Pin.now(),Pin.boot(this));
+                if(left>0){now.setError(tr("Подожди")+" · "+left+" "+tr("с"));return;}
+                new Thread(()->{
+                    boolean ok;try{ok=Pin.check(app.prefs,code,Pin.now(),Pin.boot(this))==Pin.OPEN&&Pin.remove(app.prefs);}catch(java.security.GeneralSecurityException e){ok=false;}
+                    boolean done=ok;app.ui.post(()->{if(s.closing)return;if(!done){now.setError(tr("Неверный код"));return;}s.dialog.dismiss();Quick.update(app);app.message("Код выключен");});
+                },"vela-pin").start();
+            }),F,52);s.show();return;
         }
         s.note("Основной код открывает твою Vela. Второй открывает пустую, как будто серверов в ней нет. Пригодится, если попросят показать телефон.");
         s.note("Это защита от чужих глаз, а не от проверки устройства специалистом. Забытый код не восстановить: придётся стереть данные Vela.");
@@ -176,6 +188,8 @@ abstract class Features extends Ui {
         },"vela-leaks").start();
     }
     abstract void afterUnlock();
+    /** Drops everything that waits for the unlocked screen. */
+    abstract void forgetPlans();
     private void forgetPrompt(){
         CancellationSignal old=prompt;prompt=null;
         if(old!=null)old.cancel();
@@ -315,7 +329,7 @@ abstract class Features extends Ui {
             if(!gate)lock();
             Quick.update(app);recreate();
         },()->app.message("Проверка отменена")));
-        s.item("shield","Код входа",Pin.on(app.prefs)?"Включён · второй код открывает пустую Vela":"Свой код и второй, который покажет пустую Vela",this::pinPanel);
+        s.item("shield","Код входа",Pin.on(app.prefs)?"Включён · второй код открывает пустую Vela":"Свой код и второй, который покажет пустую Vela",()->sensitiveAction(this::pinPanel));
         if(!gate){
             boolean screenshots=noPhotos();
             s.item("shield","Блокировать снимки экрана",screenshots?"Включён":"Выключен",a.primary,screenshots?"check":null,()->{

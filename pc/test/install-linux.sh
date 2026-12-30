@@ -20,6 +20,7 @@ J
 "$JAVA_HOME_21_X64/bin/javac" -cp /opt/vela/Vela.jar -d "$work/p" "$work/P.java"
 check 'Vela knows which folder is safe' '[[ "$(/opt/vela/runtime/bin/java -cp "/opt/vela/Vela.jar:/opt/vela/lib/*:$work/p" io.vela.client.P /opt/vela "$src" | paste -sd,)" == true,false ]]'
 bash "$src/install.sh" system; check 'installing again over itself' '[[ -x /opt/vela/vela && ! -e /opt/vela.old ]]'
+ln -s /etc/shadow "$src/lib/evil.jar"; if bash "$src/install.sh" system 2>/dev/null; then echo 'FAIL a link was followed'; bad=1; else echo 'PASS a link to a foreign file is refused'; fi; rm "$src/lib/evil.jar"
 printf x >> "$src/xray"; if bash "$src/install.sh" system 2>/dev/null; then echo 'FAIL a damaged core was installed'; bad=1; else echo 'PASS a damaged core is refused'; fi
 check 'and the old copy stays' '/opt/vela/vela --help | grep -q "^Vela "'
 /opt/vela/install.sh uninstall; check 'removed' '[[ ! -e /opt/vela && ! -e /usr/share/applications/vela.desktop && ! -L /usr/local/bin/vela ]]'

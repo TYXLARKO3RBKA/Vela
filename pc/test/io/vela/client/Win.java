@@ -104,6 +104,8 @@ public final class Win {
             app.prefs.edit().putInt(Host.MODE,0).putBoolean(Host.SYSTEM,false).commit();
         });
         Checks.check("the lock of the network holds after a crash and is taken away",()->{
+            // First by hand beside a usual tunnel: here a refusal of Windows is seen in words.
+            step(Tunnel.START);until(100,App.ON);WinLock hand=new WinLock();hand.enable(program);Checks.yes(WinLock.marked(),"no mark");Checks.same("204",web());hand.release();Checks.yes(!WinLock.marked(),"mark left");step(Tunnel.STOP);until(60,App.OFF);Checks.turn(1000);
             app.prefs.edit().putBoolean(Host.LOCK,true).commit();step(Tunnel.START);until(100,App.ON);Checks.same("204",web());
             // The interface thread stands still here, so Vela cannot repair anything meanwhile.
             power("Get-CimInstance Win32_Process|Where-Object {$_.CommandLine -match 'io.vela.client.Root'}|ForEach-Object {Stop-Process -Id $_.ProcessId -Force};Get-Process sing-box,xray -ErrorAction SilentlyContinue|Stop-Process -Force;Start-Sleep 2");

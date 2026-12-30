@@ -1,7 +1,6 @@
 package io.vela.client;
 
 import java.io.*;
-import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 
@@ -59,7 +58,12 @@ public final class WinLock {
         "   if(l==V6)foreach(ulong t in new ulong[]{133,135,136})Add(l,true,12,C(PROTO,0,1,58),C(LPORT,0,2,t));",
         "   Add(l,false,0);}});}",
         "}");
-    private static File mark(){String base=System.getenv("ProgramData");return new File(base==null?"C:\\ProgramData":base,"Vela\\network-lock");}
+    /** The mark of a lock that is on. Only administrators can write here, so nobody can lead it to another file. */
+    private static final String MARK="HKLM:\\Software\\Vela";
+    static boolean marked()throws Exception{
+        Process p=new ProcessBuilder(System.getenv("SystemRoot")+"\\System32\\reg.exe","query","HKLM\\Software\\Vela","/v","NetworkLock").redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+        if(!p.waitFor(10,TimeUnit.SECONDS)){p.destroyForcibly();throw new IOException("reg");}return p.exitValue()==0;
+    }
     /** The script goes through the pipe: with the code it is longer than a command line may be. */
     private static void run(String job)throws Exception{
         Process p=new ProcessBuilder(System.getenv("SystemRoot")+"\\System32\\WindowsPowerShell\\v1.0\\powershell.exe","-NoLogo","-NoProfile","-NonInteractive","-Command","-").redirectErrorStream(true).start();
@@ -73,14 +77,13 @@ public final class WinLock {
     }
     private static String quote(File f)throws IOException{return "'"+f.getCanonicalPath().replace("'","''")+"'";}
     void enable(File folder)throws Exception{
-        Files.createDirectories(mark().getParentFile().toPath());Files.writeString(mark().toPath(),"1");
-        try{run("$l=(Get-NetAdapter -IncludeHidden -Name 'vela0').NetLuid;[VelaLock]::On([uint64]$l,[string[]]@("+quote(new File(folder,"xray.exe"))+","+quote(new File(folder,"sing-box.exe"))+"))");on=true;}
+        try{run("$null=New-Item '"+MARK+"' -Force;Set-ItemProperty '"+MARK+"' NetworkLock 1 -Type DWord;$l=(Get-NetAdapter -IncludeHidden -Name 'vela0').NetLuid;[VelaLock]::On([uint64]$l,[string[]]@("+quote(new File(folder,"xray.exe"))+","+quote(new File(folder,"sing-box.exe"))+"))");on=true;}
         catch(Exception e){try{off();}catch(Exception again){}throw e;}
     }
     void release(){if(on)try{off();on=false;}catch(Exception e){}}
-    static void off()throws Exception{run("[VelaLock]::Off()");Files.deleteIfExists(mark().toPath());}
+    static void off()throws Exception{run("[VelaLock]::Off();if(Test-Path '"+MARK+"'){Remove-ItemProperty '"+MARK+"' NetworkLock -ErrorAction SilentlyContinue}");}
     /** After a crash a new session needs the network to find its server. */
-    static void recover()throws Exception{if(mark().exists())off();}
+    static void recover()throws Exception{if(marked())off();}
     /** Unlock.cmd */
     public static void main(String[] a)throws Exception{off();System.out.println("The network is unlocked.");}
 }

@@ -12,4 +12,5 @@ public final class Settings {
             return id;
         }
     }
+    public static final class Global {public static int getInt(android.content.ContentResolver r,String name,int usual){return usual;}}
 }

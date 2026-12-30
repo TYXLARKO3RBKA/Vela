@@ -22,10 +22,11 @@ public class Release530Test {
     @Test public void codesOpenTheRightVelaAndSlowDownGuessing()throws Exception{
         SharedPreferences p=app().prefs;assertFalse(Pin.on(p));assertFalse(Pin.save(p,"1234","1234"));assertFalse(Pin.save(p,"123","4567"));assertFalse(Pin.save(p,"12a4","4567"));
         assertTrue(Pin.save(p,"1234","4567"));assertTrue(Pin.on(p));assertFalse(p.getAll().toString().contains("1234"));
-        assertEquals(Pin.OPEN,Pin.check(p,"1234",0));assertEquals(Pin.EMPTY,Pin.check(p,"4567",0));
-        for(int i=0;i<Pin.FREE;i++)assertEquals(Pin.WRONG,Pin.check(p,"0000",1000));
-        assertEquals(30,Pin.wait(p,1000));assertEquals("the right code waits too",Pin.WRONG,Pin.check(p,"1234",5000));assertEquals(Pin.OPEN,Pin.check(p,"1234",31001));assertEquals(0,Pin.wait(p,31001));
-        for(int i=0;i<6;i++)Pin.check(p,"0000",1000000L*i);assertTrue("a clock moved back must not lock forever",Pin.wait(p,-999999999L)<=900);assertTrue(Pin.remove(p));
+        assertEquals(Pin.OPEN,Pin.check(p,"1234",0,1));assertEquals(Pin.EMPTY,Pin.check(p,"4567",0,1));
+        for(int i=0;i<Pin.FREE-1;i++)assertEquals(Pin.WRONG,Pin.check(p,"0000",1000,1));
+        assertEquals(Pin.EMPTY,Pin.check(p,"4567",1000,1));assertEquals("the second code must not reset the count",Pin.FREE-1,p.getInt(Pin.MISSES,0));Pin.check(p,"0000",1000,1);
+        assertEquals(30,Pin.wait(p,1000,1));assertEquals("the right code waits too",Pin.WRONG,Pin.check(p,"1234",5000,1));
+        assertEquals("a restart begins the pause again",30,Pin.wait(p,20000,2));assertEquals(20,Pin.wait(p,30000,2));assertEquals(Pin.OPEN,Pin.check(p,"1234",50001,2));assertEquals(0,Pin.wait(p,50001,2));assertTrue(Pin.remove(p));
     }
     @Test public void theEmptyVelaNeverTouchesTheFile()throws Exception{
         // The key store of the phone is missing here, so any touch of the real vault would throw.

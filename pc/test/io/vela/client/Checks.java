@@ -107,8 +107,16 @@ public final class Checks {
             code("1111");same(0,app().data.entries.size());yes(app().vault.decoy,"not the empty one");
             app().acceptBatch(Profile.review(Tour.link(9,"Другой")),false,null);until("added",()->!app().busy);same(1,app().data.entries.size());
             same(file,Arrays.toString(Files.readAllBytes(home.toPath().resolve("data/profiles.v1"))));
-            Desk.main.active(false);Desk.main.visible(false);turn(100);Desk.main.visible(true);Desk.main.active(true);turn(300);code("2580");until("real",()->app().data.entries.size()==real);yes(!app().vault.decoy,"still empty");
-            for(int i=0;i<5;i++)same(Pin.WRONG,Pin.check(prefs,"000"+i,1000));yes(Pin.wait(prefs,1000)==30,"no pause "+Pin.wait(prefs,1000));same(Pin.WRONG,Pin.check(prefs,"2580",2000));same(Pin.OPEN,Pin.check(prefs,"2580",32000));
+            // Work and windows of one side never reach the other.
+            java.util.concurrent.CountDownLatch slow=new java.util.concurrent.CountDownLatch(1);app().update(d->{slow.await();return "";});turn(50);yes(app().busy,"not busy");Desk.main.guardPanel();turn(300);
+            Desk.main.active(false);Desk.main.visible(false);turn(100);Desk.main.visible(true);Desk.main.active(true);turn(300);code("2580");slow.countDown();until("real",()->app().data.entries.size()==real);yes(!app().vault.decoy,"still empty");
+            yes(android.app.Dialog.of(android.view.Window.top())==null,"a window of the empty Vela is open");turn(400);same(file,Arrays.toString(Files.readAllBytes(home.toPath().resolve("data/profiles.v1"))));
+            java.util.concurrent.CountDownLatch late=new java.util.concurrent.CountDownLatch(1);app().update(d->{late.await();return "";});turn(50);
+            Desk.main.serverMenu(app().data.current());turn(300);Desk.main.active(false);Desk.main.visible(false);turn(100);Desk.main.visible(true);Desk.main.active(true);turn(300);
+            code("1111");late.countDown();turn(800);same(0,app().data.entries.size());yes(android.app.Dialog.of(android.view.Window.top())==null,"a window with a real server is open");yes(!app().busy,"busy forever");
+            Desk.main.active(false);Desk.main.visible(false);turn(100);Desk.main.visible(true);Desk.main.active(true);turn(300);code("2580");until("real again",()->app().data.entries.size()==real);
+            for(int i=0;i<4;i++)same(Pin.WRONG,Pin.check(prefs,"000"+i,1000,0));same(Pin.EMPTY,Pin.check(prefs,"1111",1000,0));same(Pin.WRONG,Pin.check(prefs,"0009",1000,0));
+            same(30L,Pin.wait(prefs,1000,0));same(Pin.WRONG,Pin.check(prefs,"2580",2000,0));same(Pin.OPEN,Pin.check(prefs,"2580",32000,0));
             yes(Pin.remove(prefs),"left");Desk.recreate();turn(300);yes(android.app.Dialog.of(android.view.Window.top())==null,"still asks");
         });
         check("servers go to another device only with the code",()->{

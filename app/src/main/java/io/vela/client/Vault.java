@@ -277,6 +277,14 @@ final class Vault {
     }
     /** Set while Vela was opened with the other code. Then the real file is neither read nor written. */
     volatile boolean decoy;
+    /** Grows with every change between the real Vela and the empty one. Work that began before a change is thrown away. */
+    volatile int epoch;
+    /** Waits for a write that is under way, so nothing of one side can land on the other. */
+    synchronized void side(boolean empty){decoy=empty;epoch++;}
+    synchronized void save(Data d,int began)throws Exception{
+        if(began!=epoch)throw new java.util.concurrent.CancellationException();
+        save(d);
+    }
     synchronized Data load()throws Exception{
         if(decoy)return new Data();
         byte[] raw=record();

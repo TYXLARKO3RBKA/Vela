@@ -850,6 +850,7 @@ public final class Main extends Design {
         app.prefs.edit().putBoolean("glassSeen",true).apply();
         if(updated&&app.prefs.getInt(Glass.ON,0)==0)glassOffer();
     }
+    @Override void forgetPlans(){requested=launchPending=openExpiry=false;Quick.forget(app);if(arranging)stopArranging(false);page(0);}
     @Override void afterUnlock(){
         syncClip();tick();
         if(openExpiry&&resumed&&!sealed&&!app.busy){

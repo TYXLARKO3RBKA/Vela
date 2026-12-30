@@ -17,9 +17,9 @@ $key='HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Vela'
 function Running{Get-Process java,javaw,xray,sing-box -ErrorAction SilentlyContinue|Where-Object{$_.Path -and $_.Path.StartsWith($to+'\',[StringComparison]::OrdinalIgnoreCase)}}
 if(Running){& "$to\Vela.cmd" --quit|Out-Null;for($i=0;$i -lt 40 -and (Running);$i++){Start-Sleep -Milliseconds 500};if(Running){exit 2}}
 if($Remove){
-  if(Test-Path "$env:ProgramData\Vela\network-lock"){& "$to\runtime\bin\java.exe" -cp "$to\Vela.jar;$to\lib\*" io.vela.client.WinLock|Out-Null}
+  if((Get-ItemProperty 'HKLM:\Software\Vela' -ErrorAction SilentlyContinue).NetworkLock){& "$to\runtime\bin\java.exe" -cp "$to\Vela.jar;$to\lib\*" io.vela.client.WinLock|Out-Null}
   foreach($l in $links){if(Test-Path $l){Remove-Item $l -Force}}
-  if(Test-Path $key){Remove-Item $key -Recurse -Force}
+  foreach($k in $key,'HKLM:\Software\Vela'){if(Test-Path $k){Remove-Item $k -Recurse -Force}}
   Set-Location $env:SystemRoot;if(Test-Path $to){Remove-Item $to -Recurse -Force};exit 0
 }
 if($from -ne $to){
