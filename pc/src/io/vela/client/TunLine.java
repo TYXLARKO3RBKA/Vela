@@ -98,12 +98,12 @@ final class TunLine implements Line {
         r.put("apps",more);
         if(closed)throw new IOException();
         out.println("USE "+n+" "+r);out.flush();
-        long end=System.nanoTime()+40_000_000_000L;
+        long end=System.nanoTime()+(Session.WINDOWS?90:40)*1_000_000_000L;
         for(String s;(s=answers.poll(Math.max(1,end-System.nanoTime()),TimeUnit.NANOSECONDS))!=null;){
             if(s.equals("ACTIVE "+n)){live=true;return;}
             if(s.startsWith("FAIL "+n+" ")){
                 String why=s.substring(s.lastIndexOf(' ')+1);
-                Host.failure=why.equals("dns")?"Не удалось узнать адрес сервера. Проверь интернет":why.equals("network")?"Нет подключения к интернету":"Туннель не запустился. Проверь, не включён ли другой VPN";
+                Host.failure=why.equals("dns")?"Не удалось узнать адрес сервера. Проверь интернет":why.equals("network")?"Нет подключения к интернету":why.equals("lock")?"Не удалось включить блокировку сети. Без неё Vela не подключается, пока она выбрана в настройках":"Туннель не запустился. Проверь, не включён ли другой VPN";
                 throw new IOException("Startup failed");
             }
             if(s.equals("END"))break;

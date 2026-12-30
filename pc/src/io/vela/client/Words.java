@@ -202,5 +202,6 @@ final class Words {
         ENGLISH.put("Закрой эту Vela и открой новую из меню программ. Старую папку потом можно удалить.","Close this Vela and open the new one from the menu. The old folder can be deleted later.");
         ENGLISH.put("Закрыть Vela","Close Vela");
         ENGLISH.put("Фильтры Windows на время работы VPN. Если Vela аварийно закроется, интернета не будет до перезагрузки, нового подключения или Unlock.cmd из папки Vela","Windows filters while the VPN is on. If Vela crashes, there is no internet until a restart, a new connection or Unlock.cmd in the folder of Vela");
+        ENGLISH.put("Не удалось включить блокировку сети. Без неё Vela не подключается, пока она выбрана в настройках","Could not turn the network lock on. While it is chosen in the settings, Vela does not connect without it");
     }
 }

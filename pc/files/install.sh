@@ -40,7 +40,7 @@ case "${1:-}" in
       cp -r --no-preserve=all "$dir/$f" "$new/"
     done
     # Java keeps equal licence texts as links to one of its own. Any other link could lead back to a folder of the user.
-    while IFS= read -r l; do [[ "$(readlink "$l")" =~ ^\.\./java\.base/[A-Z_a-z]+$ ]] && rm -f "$l"; done < <(find "$new/runtime/legal" -type l 2>/dev/null)
+    while IFS= read -r l; do [[ "$(readlink "$l")" =~ ^\.\./java\.base/[A-Za-z_.]+$ ]] && rm -f "$l"; done < <(find "$new/runtime/legal" -type l 2>/dev/null)
     [[ -z "$(find "$new" ! -type f ! -type d -print -quit)" ]] || { echo "Лишние файлы в папке Vela"; exit 1; }
     chown -R 0:0 "$new"; chmod -R u=rwX,go=rX "$new"
     chmod 755 "$new"/{vela,install.sh,unlock-linux,xray,sing-box} "$new"/runtime/bin/*; [[ ! -e "$new/runtime/lib/jspawnhelper" ]] || chmod 755 "$new/runtime/lib/jspawnhelper"

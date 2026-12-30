@@ -218,7 +218,7 @@ final class Keeper implements AutoCloseable {
             fails=0;say("ACTIVE "+n);
         }catch(Exception e){
             fails++;drop();
-            if(n==serial&&!closed)say("FAIL "+n+" "+(e instanceof UnknownHostException?"dns":"network".equals(e.getMessage())?"network":"core"));
+            if(n==serial&&!closed)say("FAIL "+n+" "+(e instanceof UnknownHostException?"dns":"network".equals(e.getMessage())?"network":"lock".equals(e.getMessage())?"lock":"core"));
             if(guard==null)close();
         }
     }
@@ -229,6 +229,7 @@ final class Keeper implements AutoCloseable {
     private void start()throws Exception{
         if(NetworkInterface.getByName("vela0")!=null)throw new IOException("busy");
         if(strict&&!Session.WINDOWS)firewall.enable(endpoints);
+        if(strict&&Session.WINDOWS)try{winLock.prepare();}catch(Exception e){throw new IOException("lock",e);}
         try{synchronized(this){if(closed)throw new IOException();guard=Session.spawn("sing-box",config);}}
         catch(Exception e){firewall.release();throw e;}
         for(int i=0;i<120&&guard.isAlive();i++){
@@ -236,7 +237,7 @@ final class Keeper implements AutoCloseable {
                 // The filters let the tunnel through by its number, so on Windows they come after it. No server is contacted yet.
                 if(strict&&Session.WINDOWS)try{winLock.enable(Session.folder);}catch(Exception e){
                     // Without the lock there must be no tunnel either: a later try would find it running and go on unprotected.
-                    Process g=guard;guard=null;Session.terminate(g);throw e;
+                    Process g=guard;guard=null;Session.terminate(g);throw new IOException("lock",e);
                 }
                 say("TEST "+test.port+" "+test.secret);return;
             }

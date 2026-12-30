@@ -64,24 +64,34 @@ public final class WinLock {
         Process p=new ProcessBuilder(System.getenv("SystemRoot")+"\\System32\\reg.exe","query","HKLM\\Software\\Vela","/v","NetworkLock").redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
         if(!p.waitFor(10,TimeUnit.SECONDS)){p.destroyForcibly();throw new IOException("reg");}return p.exitValue()==0;
     }
-    /** The script goes through the pipe: with the code it is longer than a command line may be. */
-    private static void run(String job)throws Exception{
-        Process p=new ProcessBuilder(System.getenv("SystemRoot")+"\\System32\\WindowsPowerShell\\v1.0\\powershell.exe","-NoLogo","-NoProfile","-NonInteractive","-Command","-").redirectErrorStream(true).start();
-        StringBuilder said=new StringBuilder();
-        Thread t=new Thread(()->{try{said.append(new String(p.getInputStream().readAllBytes(),java.nio.charset.StandardCharsets.UTF_8));}catch(IOException e){}},"vela-lock");t.setDaemon(true);t.start();
-        String all="$ErrorActionPreference='Stop';$c=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('"+Base64.getEncoder().encodeToString(CODE.getBytes(java.nio.charset.StandardCharsets.UTF_8))+"'));"
-            +"try{Add-Type -TypeDefinition $c;"+job+";'VELA-DONE'}catch{'VELA-FAIL '+$_.Exception.Message}\r\nexit\r\n";
-        try(OutputStream o=p.getOutputStream()){o.write(all.getBytes(java.nio.charset.StandardCharsets.US_ASCII));}
-        if(!p.waitFor(40,TimeUnit.SECONDS)){p.destroyForcibly();throw new IOException("lock time");}
-        t.join(2000);if(!said.toString().contains("VELA-DONE"))throw new IOException("lock "+said);
+    private Process shell;private PrintStream to;private final java.util.concurrent.BlockingQueue<String> said=new java.util.concurrent.LinkedBlockingQueue<>();
+    /**
+     * Compiles the code and waits for orders. It happens before the tunnel closes the network: Windows may want to look
+     * something up while it loads a program. The code goes through the pipe, because it is longer than a command line may be.
+     */
+    synchronized void prepare()throws Exception{
+        if(shell!=null&&shell.isAlive())return;
+        Process p=shell=new ProcessBuilder(System.getenv("SystemRoot")+"\\System32\\WindowsPowerShell\\v1.0\\powershell.exe","-NoLogo","-NoProfile","-NonInteractive","-Command","-").redirectErrorStream(true).start();
+        to=new PrintStream(p.getOutputStream(),true,"US-ASCII");said.clear();
+        Thread t=new Thread(()->{try(BufferedReader r=new BufferedReader(new InputStreamReader(p.getInputStream(),java.nio.charset.StandardCharsets.UTF_8))){for(String l;(l=r.readLine())!=null;)said.add(l);}catch(IOException e){}said.add("VELA-FAIL closed");},"vela-lock");t.setDaemon(true);t.start();
+        ask("$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';Add-Type -TypeDefinition ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('"+Base64.getEncoder().encodeToString(CODE.getBytes(java.nio.charset.StandardCharsets.UTF_8))+"')));$null=Get-NetAdapter -IncludeHidden");
     }
+    private void ask(String job)throws Exception{
+        to.print("try{"+job+";'VELA-DONE'}catch{'VELA-FAIL '+$_.Exception.Message}\r\n");to.flush();
+        long end=System.nanoTime()+45_000_000_000L;StringBuilder all=new StringBuilder();
+        for(String l;(l=said.poll(Math.max(1,end-System.nanoTime()),TimeUnit.NANOSECONDS))!=null;){if(l.startsWith("VELA-DONE"))return;all.append(l).append(' ');if(l.startsWith("VELA-FAIL"))break;}
+        close();throw new IOException("lock "+(all.length()==0?"time":all));
+    }
+    synchronized void close(){Process p=shell;shell=null;if(p!=null)p.destroyForcibly();}
     private static String quote(File f)throws IOException{return "'"+f.getCanonicalPath().replace("'","''")+"'";}
-    void enable(File folder)throws Exception{
-        try{run("$null=New-Item '"+MARK+"' -Force;Set-ItemProperty '"+MARK+"' NetworkLock 1 -Type DWord;$l=(Get-NetAdapter -IncludeHidden -Name 'vela0').NetLuid;[VelaLock]::On([uint64]$l,[string[]]@("+quote(new File(folder,"xray.exe"))+","+quote(new File(folder,"sing-box.exe"))+"))");on=true;}
-        catch(Exception e){try{off();}catch(Exception again){}throw e;}
+    synchronized void enable(File folder)throws Exception{
+        prepare();
+        try{ask("$null=New-Item '"+MARK+"' -Force;Set-ItemProperty '"+MARK+"' NetworkLock 1 -Type DWord;$l=(Get-NetAdapter -IncludeHidden -Name 'vela0').NetLuid;[VelaLock]::On([uint64]$l,[string[]]@("+quote(new File(folder,"xray.exe"))+","+quote(new File(folder,"sing-box.exe"))+"))");on=true;}
+        catch(Exception e){try{clear();}catch(Exception again){}throw e;}
     }
-    void release(){if(on)try{off();on=false;}catch(Exception e){}}
-    static void off()throws Exception{run("[VelaLock]::Off();if(Test-Path '"+MARK+"'){Remove-ItemProperty '"+MARK+"' NetworkLock -ErrorAction SilentlyContinue}");}
+    synchronized void release(){if(on)try{clear();on=false;}catch(Exception e){}close();}
+    private void clear()throws Exception{prepare();ask("[VelaLock]::Off();if(Test-Path '"+MARK+"'){Remove-ItemProperty '"+MARK+"' NetworkLock -ErrorAction SilentlyContinue}");}
+    static void off()throws Exception{WinLock w=new WinLock();try{w.clear();}finally{w.close();}}
     /** After a crash a new session needs the network to find its server. */
     static void recover()throws Exception{if(marked())off();}
     /** Unlock.cmd */
