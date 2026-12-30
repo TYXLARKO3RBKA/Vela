@@ -487,7 +487,7 @@ public final class App extends Application {
             (way==Ping.HTTPS?probes:taps).execute(()->{
                 long ms=-1;String failure=null;
                 if(job.equals(tasks.get(id))){
-                    try{ms=way==Ping.HTTPS?measure(profile,site):Ping.run(profile,way,wait,tries,()->!job.equals(tasks.get(id)));}
+                    try{ms=way==Ping.HTTPS?measure(profile,site):Ping.run(profile,way,wait,tries,()->!job.equals(tasks.get(id))||Ping.method(this)!=way);}
                     catch(Exception|LinkageError ex){failure=probeHint(ex);}
                 }
                 long measured=ms;String hint=failure;

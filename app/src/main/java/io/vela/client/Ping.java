@@ -25,7 +25,8 @@ final class Ping {
     static int chosen(App app){return Tuning.index(app.prefs,METHOD,NAMES.length);}
     /** Why a direct check is not possible now, or null. */
     static String barrier(App app){
-        if(!app.data.hop.isEmpty())return "Включена цепочка, поэтому проверка идёт по HTTPS. Прямой запрос показал бы выходному серверу твой IP.";
+        // The same data as in RemoteEngine: a tunnel that outlives the second code keeps its chain.
+        if(!app.live().hop.isEmpty())return "Включена цепочка, поэтому проверка идёт по HTTPS. Прямой запрос показал бы выходному серверу твой IP.";
         // A program inside the tunnel would get the answer of the tunnel itself.
         if(app.state!=App.OFF&&Host.tun(app))return "Пока VPN включён для всего компьютера, проверка идёт по HTTPS. Прямой запрос попал бы в туннель.";
         return null;

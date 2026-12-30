@@ -12,8 +12,8 @@ cd "$(dirname "$0")"
 cert=64a056bf24e8094b31c23e687bc5df64d7c5c2d5eb45e0d51123beaa56c8ebfc
 version=5.3.2
 # SHA-256 of the unsigned APK. Fill in after building this version.
-arm64=3c2198b950257df5d9e70d08a0e29120cf84ce6b11d8eaf9d95b726e224837e2
-arm32=fb23268c2b5ca436c494dcfaa8bec436c5abe6e4845b94f829fa4e2cfa6a1fd9
+arm64=d2b1971f6fec333507cf5a5e4d134c5c5ab57da4cf011305db538a0612033ead
+arm32=2b349a762ae2fd819161277e46327c1927daa7d848e137279acdb6e3eaebd2be
 for hash in "$arm64" "$arm32"; do [[ $hash =~ ^[0-9a-f]{64}$ ]] || die 'Set the SHA-256 of the freshly built unsigned APK.'; done
 for kind in arm64 arm32; do
   out=Vela-$version-Android-$kind.apk src=Vela-$version-$kind-unsigned.apk
