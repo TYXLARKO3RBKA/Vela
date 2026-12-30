@@ -27,12 +27,12 @@ final class RemoteEngine implements Tunnel.Engine,AutoCloseable {
             relay=new Relay(p.awg,InetAddress.getByName(Bridge.resolve(p)),p.port);return relay.config(p.config);
         }
         if(p.tuic==null)return p.config;
-        String address=Bridge.resolve(p);Bridge bridge=new Bridge();
+        String address=Bridge.resolve(p);Bridge bridge=Ports.bridge();
         genuine();sidecar=Session.spawn("sing-box",bridge.tuic(p,address,Shield.strong(app.prefs)));
         bridge.ready(sidecar);return bridge.android();
     }
     long probe(Profile p,String site)throws Exception{
-        Benchmark b=new Benchmark();run(b.standalone(prepare(p,true)));ready(b);
+        Benchmark b=new Benchmark(Ports.bridge());run(b.standalone(prepare(p,true)));ready(b);
         return request(b,site,true);
     }
     private void ready(Benchmark b)throws Exception{new Bridge(b.port,b.secret).ready(core);}

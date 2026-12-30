@@ -41,7 +41,7 @@ final class ProxyLine implements Line {
     }
     @Override public void use(Profile p,String config,RemoteEngine owner)throws Exception{
         if(closed)throw new IOException();
-        Bridge in=new Bridge();Benchmark t=new Benchmark();
+        Bridge in=Ports.bridge();Benchmark t=new Benchmark(Ports.bridge());
         owner.run(local(config,in,t,guarded(app)?password(app):""));in.ready(owner.core());
         engine=owner;test=t;meter.target(in.port);
     }

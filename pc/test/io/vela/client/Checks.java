@@ -147,6 +147,10 @@ public final class Checks {
             File dir=new File(home.getParentFile(),"place");new File(dir,"runtime/bin").mkdirs();for(String f:new String[]{"Vela.jar","xray","sing-box","runtime/bin/java"})new File(dir,f).createNewFile();new File(dir,"lib").mkdirs();new File(dir,"runtime/lib").mkdirs();
             yes(!Place.closed(dir),"an open folder is called safe");yes(!Place.closed(new File("/nowhere/vela")),"a missing one too");
         });
+        check("ports of the cores lie where the system gives none away",()->{
+            Set<Integer> all=new HashSet<>();for(int i=0;i<60;i++){int p=Ports.take();yes(p>=Ports.FROM&&p<Ports.TO&&all.add(p),"port "+p);}
+            JSONArray in=front(setup()).getJSONArray("inbounds");yes(in.length()>=3,"inbounds");
+        });
         check("proxy mode: a taken port is refused, the system proxy is not touched",()->{
             try(ServerSocket busy=new ServerSocket(0,1,InetAddress.getByName("127.0.0.1"))){
                 prefs.edit().putInt(Host.MODE,1).putInt(Host.PORT,busy.getLocalPort()).commit();

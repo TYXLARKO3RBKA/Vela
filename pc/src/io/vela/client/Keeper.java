@@ -18,7 +18,7 @@ final class Keeper implements AutoCloseable {
     static final int SLOTS=1+AppRouter.MAX;
     private final Bridge[] bridges=new Bridge[SLOTS];
     private final Process[] workers=new Process[SLOTS];
-    private final Benchmark test=new Benchmark(),door=new Benchmark();
+    private final Benchmark test=new Benchmark(Ports.bridge()),door=new Benchmark(Ports.bridge());
     private final JSONObject config;
     private final boolean strict,access;
     private final Firewall firewall=new Firewall();
@@ -36,7 +36,7 @@ final class Keeper implements AutoCloseable {
     Keeper(JSONObject r,PrintStream out)throws Exception{
         this.out=out;access=r.optBoolean("access");strict=r.optBoolean("strict");
         if(strict&&!Session.WINDOWS)endpoints.put(InetAddress.getByName(ASK),443);
-        for(int i=0;i<SLOTS;i++)bridges[i]=new Bridge();
+        for(int i=0;i<SLOTS;i++)bridges[i]=Ports.bridge();
         config=front(bridges,test,door,r);
     }
     private static JSONArray names(JSONArray list)throws Exception{
@@ -217,8 +217,16 @@ final class Keeper implements AutoCloseable {
             if(n!=serial||closed)return;
             // The cores start while the network is still open. Windows may look a new program up on the internet before it
             // lets it run, and behind a tunnel without a core that question would never be answered.
-            step="core";for(int i=0;i<cfg.length;i++)spawn(i,all.get(i),cfg[i]);
-            for(int i=0;i<cfg.length;i++){Process w;synchronized(this){w=workers[i];}if(w==null)return;ready(bridges[i],w);}
+            step="core";
+            for(int turn=0;;turn++)try{
+                for(int i=0;i<cfg.length;i++)spawn(i,all.get(i),cfg[i]);
+                for(int i=0;i<cfg.length;i++){Process w;synchronized(this){w=workers[i];}if(w==null)return;ready(bridges[i],w);}
+                break;
+            }catch(IOException fell){
+                // A core that did not come up gets two more chances. Nothing has been closed or opened for it yet.
+                if(turn==2||n!=serial||closed)throw fell;
+                drop();Thread.sleep(700);
+            }
             if(n!=serial||closed)return;
             step="tunnel";
             if(guard==null){
