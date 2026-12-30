@@ -1,7 +1,7 @@
-Vela 5.3.0 ARM64, Android 9+, code 53
+Vela 5.3.1 ARM64, Android 9+, code 54
 Production io.vela.client · unsigned APK · VELA_UNSIGNED_ONLY=1 bash build.sh
-SHA-256 afad185ff9a795b9963b78246949a01c3d8605810d46a60827d4464bf1324fca
-Android tests 233 of 233, desktop checks 22 of 22, wide window 20 of 20, on Windows 9 of 9, configurations 27 of 27
+SHA-256 f0bbd00e94332f106f6a641b1422a2d0926b80aaabd77981162f96205cc3f19c
+Android tests 239 of 239, desktop checks 23 of 23, wide window 20 of 20, on Windows 9 of 9, configurations 27 of 27
 Release certificate SHA-256 since 4.7.0 (a new key, no update over older production builds)
 64a056bf24e8094b31c23e687bc5df64d7c5c2d5eb45e0d51123beaa56c8ebfc
 Test channel io.vela.client.beta · VELA_BETA=1 bash build.sh
@@ -12,12 +12,17 @@ Go 1.27.5 for Xray, Go 1.26.12 for sing-box, NDK r29
 No signing keys are supplied.
 
 Desktop x64 · bash pc/build.sh · Xray 26.11.9, sing-box 1.14.10, Temurin JRE 21.0.13.1+2
-Vela-5.3.0-linux-x64.tar.gz SHA-256 fe3ff513e579845e1eabdd0ec53960c28e8c878d1b098c48abf271f79f968c43
-Vela-5.3.0-windows-x64.zip SHA-256 fcf0d8582a7b56e8a6bde28c8f1cc733aca72737dced8d60a886c0229738de07
-Both desktop packages are built by GitHub from 000512ea1fb2ae496e3005de3b06ef1a20d244e4 and tried there on Windows Server 2025 and Ubuntu 24.04
+Vela-5.3.1-linux-x64.tar.gz SHA-256 e2933eac1d2aaa4bc6d63abb702838ba98e4d6d9f3d0002d2e7039fd8647d89f
+Vela-5.3.1-windows-x64.zip SHA-256 053bdbb045a63bda4d268627f0087a2a9bf859c97fec8a534b1c61d4a903e7e2
+Both desktop packages are built by GitHub from b328b88699f3a9d0934dc0295d9cdc4921171afd and tried there on Windows Server 2025 and Ubuntu 24.04
 Not signed with a Microsoft certificate
 
-Previous build 5.2.0, code 52
+Previous build 5.3.0, code 53
+Unsigned SHA-256 afad185ff9a795b9963b78246949a01c3d8605810d46a60827d4464bf1324fca
+Linux SHA-256 fe3ff513e579845e1eabdd0ec53960c28e8c878d1b098c48abf271f79f968c43
+Windows SHA-256 fcf0d8582a7b56e8a6bde28c8f1cc733aca72737dced8d60a886c0229738de07
+
+Build 5.2.0, code 52
 Unsigned SHA-256 c6ff81949e6034c84a85c6ce00360e148bbb95bcb98e8c2d14581dd358575e17
 Linux SHA-256 465b4f9858a58342015b4d4e2cc78fdfaec59e9f670e940de8b693683b2865a3
 Windows SHA-256 46d5c3eac9accf8610c2c848e9c7ebac384d21dc6cd84ab794b5b7b2ee6452df
