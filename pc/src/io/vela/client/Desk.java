@@ -25,7 +25,7 @@ import java.util.function.Consumer;
 
 /** The program around the interface: the window, its life, the keyboard, the tray and the start of sessions. */
 public final class Desk {
-    static final String VERSION="5.3.0";static final int CODE=53;
+    static final String VERSION="5.3.1";static final int CODE=54;
     static App app;static Main main;
     private static io.github.humbleui.jwm.Window window;
     private static final Map<Class<?>,Service> SERVICES=new HashMap<>();

@@ -407,6 +407,9 @@ final class Lang {
             case "Входной сервер":return "Entry server";
             case "Без цепочки":return "No chain";
             case "Цепочка выключена":return "Chain is off";
+            case "Проверить ещё раз":return "Check again";
+            case "Вдруг вышла версия новее":return "There may be a newer version";
+            case "На сайте нет версии новее твоей":return "The site has no version newer than yours";
             case "Введи код":return "Enter the code";
             case "Код":return "Code";
             case "Подожди":return "Wait";
@@ -626,7 +629,7 @@ final class Lang {
             case "Включи блокировку без VPN":return "Block connections without VPN";
             case "Если Android остановит Vela, трафик пойдёт напрямую и сайты увидят твой IP. Системная блокировка это предотвращает.":return "If Android stops Vela, traffic goes direct and sites see your IP. The system block prevents this.";
             case "При смене Wi-Fi и мобильной сети Vela заново подключится к тому же серверу без внешней проверки связи.":return "When switching between Wi-Fi and mobile data, Vela reconnects to the same server without external connectivity checks.";
-            case "Vela 5.3.0 · Данные и лицензии":return "Vela 5.3.0 · Data and licenses";
+            case "Vela 5.3.1 · Данные и лицензии":return "Vela 5.3.1 · Data and licenses";
             case "Android не разрешил запуск VPN":return "Android denied permission to start the VPN";
             case "Установка отменена":return "Installation canceled";
             case "Установка прервана. Проверь, что APK доступен и не изменился.":return "Installation stopped. Make sure the APK is still available and has not changed.";

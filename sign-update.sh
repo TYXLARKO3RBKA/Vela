@@ -9,11 +9,11 @@ die(){ printf '%s\n' "$*" >&2;exit 1; }
 key=$(realpath -e -- "$1")
 [[ -s $key && -f $key ]] || die 'Keystore is missing.'
 cd "$(dirname "$0")"
-src=Vela-5.3.0-unsigned.apk
-out=Vela-5.3.0-Android-arm64.apk
+src=Vela-5.3.1-unsigned.apk
+out=Vela-5.3.1-Android-arm64.apk
 cert=64a056bf24e8094b31c23e687bc5df64d7c5c2d5eb45e0d51123beaa56c8ebfc
 # SHA-256 of the unsigned APK. Fill in after building this version.
-expected=afad185ff9a795b9963b78246949a01c3d8605810d46a60827d4464bf1324fca
+expected=36ab53ace9bd3533eca90520e2dea5849cc61633bb988fa553f38dc40b37771b
 [[ $expected =~ ^[0-9a-f]{64}$ ]] || die 'Set expected to the SHA-256 of the freshly built unsigned APK.'
 [[ ! -e "$out" && ! -L "$out" ]] || die 'Output already exists. Move it first.'
 [[ -f "$src" && ! -L "$src" ]] || die 'Unsigned file missing.'

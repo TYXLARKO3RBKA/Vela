@@ -25,6 +25,8 @@ final class Updates {
     boolean viaVpn;
     private final App app;
     private Ota job;
+    /** The usual network. Tests put their own site here. */
+    Ota.Opener direct=url->(HttpURLConnection)url.openConnection(Proxy.NO_PROXY);
     Updates(App app){this(app,address(app));}
     Updates(App app,String home){this.app=app;this.home=home;}
     private static String address(App app){
@@ -72,7 +74,7 @@ final class Updates {
         viaVpn=app.state!=App.OFF;
         // The choice is made once. A download that began inside the tunnel never continues outside.
         if(viaVpn&&tunnel==null)throw new IOException();
-        return new Ota(home,viaVpn?url->new TunnelRequest(url,tunnel):url->(HttpURLConnection)url.openConnection(Proxy.NO_PROXY));
+        return new Ota(home,viaVpn?url->new TunnelRequest(url,tunnel):direct);
     }
     private boolean running(){return phase==CHECKING||phase==LOADING;}
 
@@ -130,12 +132,20 @@ final class Updates {
         if(Host.PC||release==null||running())return;
         Ota ota;
         try{ota=connect();}catch(IOException e){fail(e);return;}
-        Ota.Release r=release;
+        Ota.Release known=release;
         job=ota;phase=LOADING;done=0;error="";tell();
         long[] shown={0};
         new Thread(()->{
             File file=null;IOException problem=null;
             try{
+                // The site keeps only the newest file. What was found days ago may be gone, so it is asked again first.
+                Ota.Release newest=accept(ota.check());
+                if(newest==null)throw new Ota.Failure("На сайте нет версии новее твоей");
+                Ota.Release r=newest;
+                if(!r.raw.equals(known.raw)){
+                    app.prefs.edit().putString(INFO,r.raw).apply();
+                    app.ui.post(()->{if(job==ota){release=r;tell();}});
+                }
                 file=ota.download(r,dir(),n->{
                     long now=SystemClock.elapsedRealtime();
                     if(n<r.size&&now-shown[0]<250)return;
@@ -153,7 +163,7 @@ final class Updates {
                 if(job!=ota)return;
                 job=null;
                 if(failure!=null){fail(failure);return;}
-                apk=result;done=r.size;phase=READY;tell();
+                apk=result;done=release.size;phase=READY;tell();
             });
         },"vela-update").start();
     }

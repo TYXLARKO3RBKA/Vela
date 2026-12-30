@@ -501,12 +501,12 @@ abstract class Features extends Ui {
         Sheet s=new Sheet("Обновление Vela");
         LinearLayout live=col();fill(s.body,live);
         Updates u=app.updates;
-        View[] bar={null};TextView[] count={null};int[] drawn={-1};
+        View[] bar={null};TextView[] count={null};int[] drawn={-1};Ota.Release[] shown={null};
         Runnable draw=()->{
             if(s.closing)return;
-            if(u.phase==Updates.LOADING&&drawn[0]==Updates.LOADING&&bar[0]!=null){loaded(u,bar[0],count[0]);return;}
-            if(u.phase==drawn[0]&&u.phase!=Updates.FAILED)return;
-            drawn[0]=u.phase;bar[0]=null;live.removeAllViews();updateBody(s,new Sheet(live),live,bar,count);
+            if(u.phase==Updates.LOADING&&drawn[0]==Updates.LOADING&&bar[0]!=null&&shown[0]==u.release){loaded(u,bar[0],count[0]);return;}
+            if(u.phase==drawn[0]&&u.phase!=Updates.FAILED&&shown[0]==u.release)return;
+            drawn[0]=u.phase;bar[0]=null;shown[0]=u.release;live.removeAllViews();updateBody(s,new Sheet(live),live,bar,count);
         };
         u.listeners.add(draw);s.afterClose=()->u.listeners.remove(draw);draw.run();
         if(u.configured()){
@@ -558,7 +558,10 @@ abstract class Features extends Ui {
             try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/TYXLARKO3RBKA/Vela/releases")));}
             catch(RuntimeException e){app.message("Не удалось открыть браузер");}
         });
-        else if(known)p.submit(u.phase==Updates.FAILED?"Продолжить загрузку":"Скачать",u::download);
+        else if(known){
+            live.addView(button(u.phase==Updates.FAILED?"Продолжить загрузку":"Скачать",null,true,u::download),new LinearLayout.LayoutParams(F,d(52)));
+            p.item("refresh","Проверить ещё раз","Вдруг вышла версия новее",()->u.check(false));
+        }
         else p.submit("Проверить обновления",()->u.check(false));
     }
     private void installDownloaded(){

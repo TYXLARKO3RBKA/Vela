@@ -2,7 +2,7 @@
 # Portable x64 packages for Linux and Windows. Needs JDK 21, builds both on Linux.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=5.3.0
+version=5.3.1
 bash pc/fetch.sh
 bash pc/compile.sh build/pc/classes
 stamp=2026-01-01T00:00:00Z
