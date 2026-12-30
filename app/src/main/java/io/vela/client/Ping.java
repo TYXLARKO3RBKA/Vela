@@ -23,15 +23,17 @@ final class Ping {
     private Ping(){}
 
     static int chosen(App app){return Tuning.index(app.prefs,METHOD,NAMES.length);}
-    /** Why a direct check is not possible now, or null. */
+    /** Why a direct check is not possible now, or null. Only from what is on the screen: an empty Vela must not speak of a hidden chain. */
     static String barrier(App app){
-        // The same data as in RemoteEngine: a tunnel that outlives the second code keeps its chain.
-        if(!app.live().hop.isEmpty())return "Включена цепочка, поэтому проверка идёт по HTTPS. Прямой запрос показал бы выходному серверу твой IP.";
+        if(!app.data.hop.isEmpty())return "Включена цепочка, поэтому проверка идёт по HTTPS. Прямой запрос показал бы выходному серверу твой IP.";
         // A program inside the tunnel would get the answer of the tunnel itself.
         if(app.state!=App.OFF&&Host.tun(app))return "Пока VPN включён для всего компьютера, проверка идёт по HTTPS. Прямой запрос попал бы в туннель.";
         return null;
     }
-    static int method(App app){int m=chosen(app);return m==HTTPS||barrier(app)!=null?HTTPS:m;}
+    static int method(App app){int m=chosen(app);
+        // The same data as in RemoteEngine: a tunnel that outlives the second code keeps its chain.
+        return m==HTTPS||!app.live().hop.isEmpty()||barrier(app)!=null?HTTPS:m;
+    }
     static int wait(App app){return SECONDS[Tuning.number(app.prefs,WAIT,0,SECONDS.length-1,1)]*1000;}
     static int tries(App app){return TIMES[Tuning.number(app.prefs,TRIES,0,TIMES.length-1,1)];}
 

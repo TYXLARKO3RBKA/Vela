@@ -43,7 +43,8 @@ public class PingTest {
     }
     @Test public void theChainOfARunningTunnelCountsAfterTheSecondCode()throws Exception{
         App a=app();a.data=data(server("a.example.org",443),server("b.example.org",444));a.data.hop=new ArrayList<>(a.data.entries.keySet()).get(1);a.state=App.ON;
-        a.prefs.edit().putInt(Ping.METHOD,Ping.TCP).commit();a.decoy(true);assertTrue(a.data.hop.isEmpty());assertEquals(Ping.HTTPS,Ping.method(a));
+        a.prefs.edit().putInt(Ping.METHOD,Ping.TCP).commit();assertTrue(Ping.barrier(a).contains("цепочка"));a.decoy(true);assertNotNull(a.live().hop);assertTrue(a.data.hop.isEmpty());assertEquals(Ping.HTTPS,Ping.method(a));
+        assertNull("an empty Vela speaks of the hidden chain",Ping.barrier(a));
     }
     @Test public void aStoppedCheckMakesNoFurtherAttempt()throws Exception{
         try(ServerSocket s=new ServerSocket(0,20,InetAddress.getByName("127.0.0.1"))){
