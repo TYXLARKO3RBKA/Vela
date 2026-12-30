@@ -84,7 +84,7 @@ final class Session implements AutoCloseable {
         String shell=System.getenv("SystemRoot")+"\\System32\\WindowsPowerShell\\v1.0\\powershell.exe";
         Process ps=new ProcessBuilder(shell,"-NoProfile","-NonInteractive","-Command",
             "[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); (Get-NetAdapter -IncludeHidden -InterfaceIndex "+nic.getIndex()+").Name").start();
-        if(!ps.waitFor(8,TimeUnit.SECONDS)){ps.destroyForcibly();throw new IOException();}
+        if(!ps.waitFor(25,TimeUnit.SECONDS)){ps.destroyForcibly();throw new IOException();}
         String name=new String(ps.getInputStream().readAllBytes(),StandardCharsets.UTF_8).trim();
         if(name.isEmpty()||ps.exitValue()!=0)throw new IOException();
         return name;

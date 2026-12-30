@@ -30,10 +30,12 @@ public final class Lin {
             // The test server sends from this machine too, and the lock lets only the cores of Vela out. So it is watched, not used.
             app.prefs.edit().putBoolean(Host.LOCK,true).commit();Win.step(Tunnel.START);Win.until(60,App.ON);Checks.yes(locked(),"no lock");
             Win.run(10,"sudo","pkill","-9","-f","io.vela.client.Root");Win.run(10,"sudo","pkill","-9","-x","sing-box");Win.run(10,"sudo","pkill","-9","-x","xray");
-            String open=Win.run(15,"curl","-4","-sS","-m","5","-o","/dev/null","-w","%{http_code}","https://1.0.0.1/cdn-cgi/trace");System.out.println("     while locked: "+open.replaceAll("\\R"," "));Checks.yes(open.contains("000")&&locked(),"traffic went out "+open);
-            Win.run(20,"sudo",program+"/unlock-linux");Checks.yes(!locked(),"still locked");
+            String open=Win.run(15,"curl","-4","-sS","-m","5","-o","/dev/null","-w","%{http_code}","https://1.0.0.1/cdn-cgi/trace");System.out.println("     while locked: "+open.replaceAll("\\R"," "));boolean held=locked();Win.run(20,"sudo",program+"/unlock-linux");Checks.yes(open.contains("000")&&held,"traffic went out "+open);
+           Checks.yes(!locked(),"still locked");
             if(app.state!=App.OFF)Win.step(Tunnel.STOP);Win.until(60,App.OFF);app.prefs.edit().putBoolean(Host.LOCK,false).commit();Win.run(20,"sudo",program+"/unlock-linux");Checks.turn(1000);Checks.same("204",Win.web());
         });
+        // A lock that stays would cut this machine off from GitHub.
+        if(app.state!=App.OFF)Win.step(Tunnel.STOP);Checks.turn(3000);Win.run(20,"sudo",program+"/unlock-linux");
         Win.server.destroyForcibly();System.out.println("linux checks: "+Checks.passed+" passed, "+Checks.bad.size()+" failed "+Checks.bad);System.exit(Checks.bad.isEmpty()?0:1);
     }
 }

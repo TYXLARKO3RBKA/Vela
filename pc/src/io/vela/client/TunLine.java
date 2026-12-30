@@ -19,6 +19,8 @@ final class TunLine implements Line {
     private final BlockingQueue<String> answers=new LinkedBlockingQueue<>();
     private volatile Benchmark test;private volatile boolean closed,live,ready;
     private volatile int serial;
+    /** The step where the helper gave up: address, card, core, tunnel, lock. */
+    static volatile String last="";
     private long[] seen={0,0};private WindowsCount count;
 
     TunLine(App app,int number,VpnService.Builder b)throws Exception{
@@ -104,6 +106,7 @@ final class TunLine implements Line {
             if(s.startsWith("FAIL "+n+" ")){
                 String why=s.substring(s.lastIndexOf(' ')+1);
                 Host.failure=why.equals("dns")?"Не удалось узнать адрес сервера. Проверь интернет":why.equals("network")?"Нет подключения к интернету":why.equals("lock")?"Не удалось включить блокировку сети. Без неё Vela не подключается, пока она выбрана в настройках":"Туннель не запустился. Проверь, не включён ли другой VPN";
+                last=why;
                 throw new IOException("Startup failed");
             }
             if(s.equals("END"))break;

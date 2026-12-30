@@ -451,7 +451,7 @@ public final class Desk {
     static String command(String[] a){
         if(a.length==0||a[0].isEmpty())return "";
         switch(a[0]){
-            case "--status":return Quick.status(app,true)+(app.data.current()==null||app.privateMode()?"":" · "+app.data.current().name());
+            case "--status":return Quick.status(app,true)+(app.state==App.OFF&&!app.lastError.isEmpty()?" · "+app.lastError+(TunLine.last.isEmpty()?"":" ["+TunLine.last+"]"):"")+(app.data.current()==null||app.privateMode()?"":" · "+app.data.current().name());
             case "--quit":quit();return "";
             case "--on":if(!Quick.active(app))toggle();return "";
             case "--off":if(Quick.active(app)||app.state==App.PAUSED)app.startService(new Intent(app,Tunnel.class).setAction(Tunnel.STOP));return "";

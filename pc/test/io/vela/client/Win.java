@@ -81,9 +81,14 @@ public final class Win {
         String again=web();if(!again.equals("204")){File f=new File(log.getParentFile(),"access.txt");String t=Files.readString(f.toPath());System.out.println("     last served: "+t.substring(Math.max(0,t.length()-900)).replace("\n","\n       "));}
         Checks.same("204",again);
     }
+    /** With the lock on, Windows must keep back everything but Vela, and so the answers of this test server too. What counts then
+     * is that questions still reach it through the tunnel. */
+    private static void carries(String when)throws Exception{
+        int before=served();for(int i=0;i<3&&served()==before;i++)web();Checks.yes(served()>before,"nothing came through: "+when);
+    }
     static void step(String s)throws Exception{Checks.app().startService(new android.content.Intent(Checks.app(),Tunnel.class).setAction(s));}
     static void until(int seconds,int state)throws Exception{
-        long end=System.nanoTime()+seconds*1_000_000_000L;while(Checks.app().state!=state){if(System.nanoTime()>end)throw new AssertionError("wanted "+state+" state="+Checks.app().state+" "+Checks.app().lastError);Checks.turn(30);}
+        long end=System.nanoTime()+seconds*1_000_000_000L;while(Checks.app().state!=state){if(System.nanoTime()>end)throw new AssertionError("wanted "+state+" state="+Checks.app().state+" "+Checks.app().lastError+" ["+TunLine.last+"]");Checks.turn(30);}
     }
     private static final String PROXY="$p=Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings';\"$($p.ProxyEnable)|$($p.ProxyServer)|$($p.ProxyOverride)\"";
 
@@ -132,8 +137,8 @@ public final class Win {
         });
         Checks.check("the lock of the network holds after a crash and is taken away",()->{
             // First by hand beside a usual tunnel: here a refusal of Windows is seen in words.
-            step(Tunnel.START);try{until(100,App.ON);}catch(AssertionError e){helper(program);throw e;}WinLock hand=new WinLock();hand.enable(program);Checks.yes(WinLock.marked(),"no mark");Checks.same("204",web());hand.release();Checks.yes(!WinLock.marked(),"mark left");step(Tunnel.STOP);until(60,App.OFF);Checks.turn(1000);
-            app.prefs.edit().putBoolean(Host.LOCK,true).commit();step(Tunnel.START);until(100,App.ON);Checks.same("204",web());
+            step(Tunnel.START);try{until(100,App.ON);}catch(AssertionError e){helper(program);throw e;}WinLock hand=new WinLock();hand.enable(program);Checks.yes(WinLock.marked(),"no mark");carries("lock");hand.release();Checks.yes(!WinLock.marked(),"mark left");step(Tunnel.STOP);until(60,App.OFF);Checks.turn(1000);
+            app.prefs.edit().putBoolean(Host.LOCK,true).commit();step(Tunnel.START);until(100,App.ON);carries("lock");
             // The interface thread stands still here, so Vela cannot repair anything meanwhile.
             power("Get-CimInstance Win32_Process|Where-Object {$_.CommandLine -match 'io.vela.client.Root'}|ForEach-Object {Stop-Process -Id $_.ProcessId -Force};Get-Process sing-box,xray -ErrorAction SilentlyContinue|Stop-Process -Force;Start-Sleep 2");
             String open=run(15,"curl.exe","-4","-sS","-m","6","-o","NUL","-w","%{http_code}","https://1.0.0.1/cdn-cgi/trace"),name=run(15,"curl.exe","-4","-sS","-m","6","-o","NUL","-w","%{http_code}","https://www.gstatic.com/generate_204");
@@ -142,7 +147,7 @@ public final class Win {
             Checks.yes(open.contains("000")&&name.contains("000"),"traffic went out: "+open+" "+name);Checks.same("200",after);
             if(app.state!=App.OFF)step(Tunnel.STOP);until(60,App.OFF);
             for(int i=1;i<=6;i++){
-                step(Tunnel.START);until(100,App.ON);reach("locked tunnel "+i);step(Tunnel.STOP);until(60,App.OFF);Checks.turn(1500);reach("after it "+i);
+                step(Tunnel.START);until(100,App.ON);carries("locked tunnel "+i);step(Tunnel.STOP);until(60,App.OFF);Checks.turn(1500);reach("after it "+i);
             }
             app.prefs.edit().putBoolean(Host.LOCK,false).commit();
         });

@@ -123,11 +123,12 @@ final class Keeper implements AutoCloseable {
             String n=route(to,Files.readAllLines(Path.of("/proc/net/route")),new File("/proc/net/ipv6_route").exists()?Files.readAllLines(Path.of("/proc/net/ipv6_route")):List.of());
             if(n==null)throw new IOException("network");return n;
         }
-        if(!held)return Session.adapter(to,port);
+        // The quick way asks which card would be used now. Right after another session it may still name the old tunnel.
+        if(!held)try{String n=Session.adapter(to,port);if(!n.equals("vela0"))return n;}catch(IOException slow){}
         String shell=System.getenv("SystemRoot")+"\\System32\\WindowsPowerShell\\v1.0\\powershell.exe";
         Process p=new ProcessBuilder(shell,"-NoProfile","-NonInteractive","-Command","[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);"
             +"Get-NetRoute -DestinationPrefix '"+(to instanceof Inet4Address?"0.0.0.0/0":"::/0")+"' | Where-Object {$_.InterfaceAlias -ne 'vela0'} | Sort-Object {$_.RouteMetric+$_.InterfaceMetric} | Select-Object -First 1 -ExpandProperty InterfaceAlias").start();
-        if(!p.waitFor(10,TimeUnit.SECONDS)){p.destroyForcibly();throw new IOException("network");}
+        if(!p.waitFor(25,TimeUnit.SECONDS)){p.destroyForcibly();throw new IOException("network");}
         String name=new String(p.getInputStream().readAllBytes(),StandardCharsets.UTF_8).trim();
         if(name.isEmpty())throw new IOException("network");return name;
     }
@@ -197,15 +198,18 @@ final class Keeper implements AutoCloseable {
         workers[slot]=Session.spawn(p.tuic==null?"xray":"sing-box",cfg);
     }
     private void use(int n,JSONObject r){
+        String step="settings";
         try{
             drop();adapter="";
+            // The session before may still be on its way out. Until it is gone, its adapter answers for the network.
+            if(guard==null)for(int i=0;i<100&&up();i++)Thread.sleep(100);
             Profile main=profile(r.getJSONObject("main")),hop=r.has("hop")?profile(r.getJSONObject("hop")):null;
             List<Profile> all=new ArrayList<>(List.of(main));
             JSONArray more=r.optJSONArray("apps");if(more!=null)for(int i=0;i<more.length()&&all.size()<SLOTS;i++)all.add(profile(more.getJSONObject(i)));
             JSONObject[] cfg=new JSONObject[all.size()];
             for(int i=0;i<cfg.length;i++){
                 Profile p=all.get(i),in=hop!=null&&!hop.id.equals(p.id)?hop:null,dial=in==null?p:in;
-                String ip=resolve(dial);InetAddress to=InetAddress.getByName(ip);String iface=adapter(to,dial.port,guard!=null);
+                step="address";String ip=resolve(dial);InetAddress to=InetAddress.getByName(ip);step="card";String iface=adapter(to,dial.port,guard!=null);step="settings";
                 if(i==0){adapter=iface;target=ip;}
                 if(strict&&!Session.WINDOWS)firewall(to,dial.port);
                 cfg[i]=worker(p,in,bridges[i],ip,iface,r.optBoolean("strong"));
@@ -213,9 +217,10 @@ final class Keeper implements AutoCloseable {
             if(n!=serial||closed)return;
             // The cores start while the network is still open. Windows may look a new program up on the internet before it
             // lets it run, and behind a tunnel without a core that question would never be answered.
-            for(int i=0;i<cfg.length;i++)spawn(i,all.get(i),cfg[i]);
+            step="core";for(int i=0;i<cfg.length;i++)spawn(i,all.get(i),cfg[i]);
             for(int i=0;i<cfg.length;i++){Process w;synchronized(this){w=workers[i];}if(w==null)return;ready(bridges[i],w);}
             if(n!=serial||closed)return;
+            step="tunnel";
             if(guard==null){
                 start();
                 // A second after the new adapter appears, the tunnel looks at the networks again and drops what was opened
@@ -226,7 +231,7 @@ final class Keeper implements AutoCloseable {
             fails=0;say("ACTIVE "+n);
         }catch(Exception e){
             fails++;drop();
-            if(n==serial&&!closed)say("FAIL "+n+" "+(e instanceof UnknownHostException?"dns":"network".equals(e.getMessage())?"network":"lock".equals(e.getMessage())?"lock":"core"));
+            if(n==serial&&!closed)say("FAIL "+n+" "+(e instanceof UnknownHostException?"dns":"network".equals(e.getMessage())?"network":"lock".equals(e.getMessage())?"lock":step));
             if(guard==null)close();
         }
     }
@@ -241,8 +246,6 @@ final class Keeper implements AutoCloseable {
     private static boolean up()throws Exception{return NetworkInterface.getByInetAddress(InetAddress.getByName("172.29.203.1"))!=null;}
     /** The guard is known to the others only when it stands: a try that failed must not look like a tunnel that was lost. */
     private void start()throws Exception{
-        // The adapter of the session before may still be on its way out, and Windows makes no second one of that name.
-        for(int i=0;i<100&&up();i++)Thread.sleep(100);
         if(NetworkInterface.getByName("vela0")!=null)throw new IOException("busy");
         if(strict&&!Session.WINDOWS)firewall.enable(endpoints);
         if(strict&&Session.WINDOWS)try{winLock.prepare();}catch(Exception e){throw new IOException("lock",e);}
