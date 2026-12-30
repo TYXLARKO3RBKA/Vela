@@ -24,7 +24,7 @@ public final class Win {
     static String power(String job)throws Exception{return run(40,Session.power(job).toArray(new String[0]));}
     /** The machines of GitHub have no IPv6, so the server there cannot reach such addresses. The interface thread must go on while a program is waited for. */
     static String web(String... more)throws Exception{
-        List<String> c=new ArrayList<>(List.of("curl.exe","-4","-sS","-m","20","-o","NUL","-w","%{http_code}"));c.addAll(List.of(more));c.add("https://www.gstatic.com/generate_204");
+        List<String> c=new ArrayList<>(List.of(Session.WINDOWS?"curl.exe":"curl","-4","-sS","-m","20","-o",Session.WINDOWS?"NUL":"/dev/null","-w","%{http_code}"));c.addAll(List.of(more));c.add("https://www.gstatic.com/generate_204");
         String[] got={null};Thread t=new Thread(()->{try{got[0]=run(30,c.toArray(new String[0]));}catch(Exception e){got[0]=e.toString();}});t.start();
         while(t.isAlive())Checks.turn(50);return got[0];
     }
@@ -33,10 +33,10 @@ public final class Win {
 
     /** A server with REALITY on this very computer. Its program has another name, so Vela can keep it out of the tunnel. */
     static String serve(File program,File dir)throws Exception{
-        dir.mkdirs();File exe=new File(dir,"server.exe");Files.copy(new File(program,"xray.exe").toPath(),exe.toPath(),StandardCopyOption.REPLACE_EXISTING);
+        dir.mkdirs();String end=Session.WINDOWS?".exe":"";File exe=new File(dir,"server"+end);Files.copy(new File(program,"xray"+end).toPath(),exe.toPath(),StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.COPY_ATTRIBUTES);
         List<String> keys=new ArrayList<>();for(String s:run(20,exe.getPath(),"x25519").split("\\R")){String v=s.substring(s.lastIndexOf(':')+1).trim();if(v.matches("[A-Za-z0-9_-]{43}"))keys.add(v);}
         String me;try(DatagramSocket s=new DatagramSocket()){s.connect(InetAddress.getByName("1.1.1.1"),443);me=s.getLocalAddress().getHostAddress();}
-        Files.copy(Path.of(System.getenv("SystemRoot"),"System32","curl.exe"),new File(dir,"direct.exe").toPath(),StandardCopyOption.REPLACE_EXISTING);
+        if(Session.WINDOWS)Files.copy(Path.of(System.getenv("SystemRoot"),"System32","curl.exe"),new File(dir,"direct.exe").toPath(),StandardCopyOption.REPLACE_EXISTING);
         int port=24443;String id=UUID.randomUUID().toString();log=new File(dir,"access.txt");Files.deleteIfExists(log.toPath());
         JSONObject in=new JSONObject().put("listen","0.0.0.0").put("port",port).put("protocol","vless")
             .put("settings",new JSONObject().put("decryption","none").put("clients",new JSONArray().put(new JSONObject().put("id",id).put("flow","xtls-rprx-vision"))))
@@ -71,8 +71,8 @@ public final class Win {
             +", name servers "+wait("(Get-DnsClientServerAddress -AddressFamily IPv4|Where-Object ServerAddresses|ForEach-Object {\"$($_.InterfaceAlias)=$($_.ServerAddresses)\"}) -join '; '")+", cached "+wait("(Get-DnsClientCache -Name www.gstatic.com -ErrorAction SilentlyContinue|ForEach-Object {\"$($_.Status) $($_.Data)\"}) -join ', '"));
         Checks.same("204",web());
     }
-    private static void step(String s)throws Exception{Checks.app().startService(new android.content.Intent(Checks.app(),Tunnel.class).setAction(s));}
-    private static void until(int seconds,int state)throws Exception{
+    static void step(String s)throws Exception{Checks.app().startService(new android.content.Intent(Checks.app(),Tunnel.class).setAction(s));}
+    static void until(int seconds,int state)throws Exception{
         long end=System.nanoTime()+seconds*1_000_000_000L;while(Checks.app().state!=state){if(System.nanoTime()>end)throw new AssertionError("wanted "+state+" state="+Checks.app().state+" "+Checks.app().lastError);Checks.turn(30);}
     }
     private static final String PROXY="$p=Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings';\"$($p.ProxyEnable)|$($p.ProxyServer)|$($p.ProxyOverride)\"";

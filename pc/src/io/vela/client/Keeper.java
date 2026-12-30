@@ -238,23 +238,31 @@ final class Keeper implements AutoCloseable {
         Integer old=endpoints.get(to);if(old!=null&&old==port)return;
         endpoints.put(to,port);if(guard!=null)firewall.allow(to,port);
     }
+    private static boolean up()throws Exception{return NetworkInterface.getByInetAddress(InetAddress.getByName("172.29.203.1"))!=null;}
+    /** The guard is known to the others only when it stands: a try that failed must not look like a tunnel that was lost. */
     private void start()throws Exception{
+        // The adapter of the session before may still be on its way out, and Windows makes no second one of that name.
+        for(int i=0;i<100&&up();i++)Thread.sleep(100);
         if(NetworkInterface.getByName("vela0")!=null)throw new IOException("busy");
         if(strict&&!Session.WINDOWS)firewall.enable(endpoints);
         if(strict&&Session.WINDOWS)try{winLock.prepare();}catch(Exception e){throw new IOException("lock",e);}
-        try{synchronized(this){if(closed)throw new IOException();guard=Session.spawn("sing-box",config);}}
-        catch(Exception e){firewall.release();throw e;}
-        for(int i=0;i<120&&guard.isAlive();i++){
-            if(NetworkInterface.getByInetAddress(InetAddress.getByName("172.29.203.1"))!=null){
-                // The filters let the tunnel through by its number, so on Windows they come after it. No server is contacted yet.
-                if(strict&&Session.WINDOWS)try{winLock.enable(Session.folder);}catch(Exception e){
-                    // Without the lock there must be no tunnel either: a later try would find it running and go on unprotected.
-                    Process g=guard;guard=null;Session.terminate(g);throw new IOException("lock",e);
+        for(int turn=0;turn<(Session.WINDOWS?4:1);turn++){
+            if(turn>0)Thread.sleep(1500);
+            if(closed)throw new IOException();
+            Process g=Session.spawn("sing-box",config);boolean good=false;
+            try{
+                for(int i=0;i<120&&g.isAlive()&&!closed;i++){
+                    if(up()){
+                        // The filters let the tunnel through by its number, so on Windows they come after it. No server is contacted yet.
+                        if(strict&&Session.WINDOWS)try{winLock.enable(Session.folder);}catch(Exception e){throw new IOException("lock",e);}
+                        synchronized(this){if(closed)throw new IOException();guard=g;good=true;}
+                        say("TEST "+test.port+" "+test.secret);return;
+                    }
+                    Thread.sleep(100);
                 }
-                say("TEST "+test.port+" "+test.secret);return;
-            }
-            Thread.sleep(100);
+            }finally{if(!good)Session.terminate(g);}
         }
+        if(!Session.WINDOWS)firewall.release();
         throw new IOException("tun");
     }
     private synchronized void say(String s){out.println(s);out.flush();}

@@ -42,6 +42,13 @@ jobs:
           name: package
           path: in
       - run: bash in/install-linux.sh in
+      - name: Tunnel and network lock
+        if: always()
+        timeout-minutes: 6
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libegl1 libgl1 libfontconfig1 libx11-6 iptables >/dev/null
+          mkdir -p t && tar -xzf in/Vela-*-linux-x64.tar.gz -C t && p=$(echo "$PWD"/t/Vela-*)
+          "$p/runtime/bin/java" -Xmx384m -cp "$p/Vela.jar:$p/lib/*:in/test" io.vela.client.Lin "$p" "$PWD/t/home/vela"
   windows:
     needs: package
     runs-on: windows-2025
