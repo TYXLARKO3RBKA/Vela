@@ -40,14 +40,23 @@ public final class Win {
         int port=24443;String id=UUID.randomUUID().toString();log=new File(dir,"access.txt");Files.deleteIfExists(log.toPath());
         JSONObject in=new JSONObject().put("listen","0.0.0.0").put("port",port).put("protocol","vless")
             .put("settings",new JSONObject().put("decryption","none").put("clients",new JSONArray().put(new JSONObject().put("id",id).put("flow","xtls-rprx-vision"))))
-            .put("streamSettings",new JSONObject().put("network","tcp").put("security","reality").put("realitySettings",new JSONObject().put("dest","1.1.1.1:443")
-                .put("serverNames",new JSONArray().put("one.one.one.one")).put("privateKey",keys.get(0)).put("shortIds",new JSONArray().put("a1b2c3d4"))));
+            .put("streamSettings",new JSONObject().put("network","tcp").put("security","reality").put("realitySettings",new JSONObject().put("dest","127.0.0.1:24444")
+                .put("serverNames",new JSONArray().put("www.example.org")).put("privateKey",keys.get(0)).put("shortIds",new JSONArray().put("a1b2c3d4"))));
+        // The site behind REALITY is here too, and what the server sends goes straight to the network card. So the server never
+        // depends on the tunnel that it serves, and a failure belongs to Vela and not to the test.
+        String made=run(20,exe.getPath(),"tls","cert","--domain=www.example.org");
+        JSONObject cert=new JSONObject(made.substring(made.indexOf('{'),made.lastIndexOf('}')+1)),mask=new JSONObject().put("listen","127.0.0.1").put("port",24444).put("protocol","vless").put("tag","mask")
+            .put("settings",new JSONObject().put("decryption","none").put("clients",new JSONArray().put(new JSONObject().put("id",UUID.randomUUID().toString()))))
+            .put("streamSettings",new JSONObject().put("network","tcp").put("security","tls").put("tlsSettings",new JSONObject().put("alpn",new JSONArray().put("h2").put("http/1.1"))
+                .put("certificates",new JSONArray().put(new JSONObject().put("certificate",cert.getJSONArray("certificate")).put("key",cert.getJSONArray("key"))))));
+        String card=Session.adapter(InetAddress.getByName("1.1.1.1"),443);
         JSONObject cfg=new JSONObject().put("log",new JSONObject().put("loglevel","warning").put("access",log.getPath()).put("error",new File(dir,"error.txt").getPath()))
-            .put("inbounds",new JSONArray().put(in)).put("outbounds",new JSONArray().put(new JSONObject().put("protocol","freedom")));
+            .put("inbounds",new JSONArray().put(in).put(mask)).put("outbounds",new JSONArray().put(new JSONObject().put("protocol","freedom")
+                .put("streamSettings",new JSONObject().put("sockopt",new JSONObject().put("interface",card)))));
         File file=new File(dir,"server.json");Files.writeString(file.toPath(),cfg.toString());
         server=new ProcessBuilder(exe.getPath(),"run","-c",file.getPath()).redirectErrorStream(true).redirectOutput(new File(dir,"server.txt")).start();Thread.sleep(1500);
         System.out.println("server "+(server.isAlive()?"runs":"FAILED "+Files.readString(new File(dir,"server.txt").toPath())));
-        return "vless://"+id+"@"+me+":"+port+"?type=tcp&security=reality&flow=xtls-rprx-vision&sni=one.one.one.one&fp=chrome&pbk="+keys.get(1)+"&sid=a1b2c3d4#Test%20server";
+        return "vless://"+id+"@"+me+":"+port+"?type=tcp&security=reality&flow=xtls-rprx-vision&sni=www.example.org&fp=chrome&pbk="+keys.get(1)+"&sid=a1b2c3d4#Test%20server";
     }
     /** What the parts say when the traffic does not pass. The keys here live only as long as the machine. */
     private static void look()throws Exception{
@@ -69,7 +78,8 @@ public final class Win {
         long at=System.nanoTime();String got=web();if(got.equals("204"))return;
         System.out.println("     "+when+": "+got.replaceAll("\\R"," ")+" after "+(System.nanoTime()-at)/1000000+" ms, by number "+wait("curl.exe -4 -sS -m 10 -o NUL -w '%{http_code}' https://1.0.0.1/cdn-cgi/trace")
             +", name servers "+wait("(Get-DnsClientServerAddress -AddressFamily IPv4|Where-Object ServerAddresses|ForEach-Object {\"$($_.InterfaceAlias)=$($_.ServerAddresses)\"}) -join '; '")+", cached "+wait("(Get-DnsClientCache -Name www.gstatic.com -ErrorAction SilentlyContinue|ForEach-Object {\"$($_.Status) $($_.Data)\"}) -join ', '"));
-        Checks.same("204",web());
+        String again=web();if(!again.equals("204")){File f=new File(log.getParentFile(),"access.txt");String t=Files.readString(f.toPath());System.out.println("     last served: "+t.substring(Math.max(0,t.length()-900)).replace("\n","\n       "));}
+        Checks.same("204",again);
     }
     static void step(String s)throws Exception{Checks.app().startService(new android.content.Intent(Checks.app(),Tunnel.class).setAction(s));}
     static void until(int seconds,int state)throws Exception{
