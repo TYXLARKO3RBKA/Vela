@@ -131,7 +131,7 @@ public final class Win {
             WinLock.off();String after=run(25,"curl.exe","-4","-sS","-m","20","-o","NUL","-w","%{http_code}","https://1.0.0.1/cdn-cgi/trace");
             Checks.yes(open.contains("000")&&name.contains("000"),"traffic went out: "+open+" "+name);Checks.same("200",after);
             if(app.state!=App.OFF)step(Tunnel.STOP);until(60,App.OFF);
-            for(int i=1;i<=4;i++){
+            for(int i=1;i<=6;i++){
                 step(Tunnel.START);until(100,App.ON);reach("locked tunnel "+i);step(Tunnel.STOP);until(60,App.OFF);Checks.turn(1500);reach("after it "+i);
             }
             app.prefs.edit().putBoolean(Host.LOCK,false).commit();

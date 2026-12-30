@@ -216,7 +216,12 @@ final class Keeper implements AutoCloseable {
             for(int i=0;i<cfg.length;i++)spawn(i,all.get(i),cfg[i]);
             for(int i=0;i<cfg.length;i++){Process w;synchronized(this){w=workers[i];}if(w==null)return;ready(bridges[i],w);}
             if(n!=serial||closed)return;
-            if(guard==null)start();
+            if(guard==null){
+                start();
+                // A second after the new adapter appears, the tunnel looks at the networks again and drops what was opened
+                // meanwhile. The first page of the user must not fall into that moment.
+                if(Session.WINDOWS)Thread.sleep(1600);
+            }
             if(n!=serial||closed)return;
             fails=0;say("ACTIVE "+n);
         }catch(Exception e){
