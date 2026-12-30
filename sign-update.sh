@@ -13,7 +13,7 @@ src=Vela-5.3.0-unsigned.apk
 out=Vela-5.3.0-Android-arm64.apk
 cert=64a056bf24e8094b31c23e687bc5df64d7c5c2d5eb45e0d51123beaa56c8ebfc
 # SHA-256 of the unsigned APK. Fill in after building this version.
-expected=c6ff81949e6034c84a85c6ce00360e148bbb95bcb98e8c2d14581dd358575e17
+expected=afad185ff9a795b9963b78246949a01c3d8605810d46a60827d4464bf1324fca
 [[ $expected =~ ^[0-9a-f]{64}$ ]] || die 'Set expected to the SHA-256 of the freshly built unsigned APK.'
 [[ ! -e "$out" && ! -L "$out" ]] || die 'Output already exists. Move it first.'
 [[ -f "$src" && ! -L "$src" ]] || die 'Unsigned file missing.'
