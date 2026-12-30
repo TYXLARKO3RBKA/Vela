@@ -211,9 +211,12 @@ final class Keeper implements AutoCloseable {
                 cfg[i]=worker(p,in,bridges[i],ip,iface,r.optBoolean("strong"));
             }
             if(n!=serial||closed)return;
-            if(guard==null)start();
+            // The cores start while the network is still open. Windows may look a new program up on the internet before it
+            // lets it run, and behind a tunnel without a core that question would never be answered.
             for(int i=0;i<cfg.length;i++)spawn(i,all.get(i),cfg[i]);
-            for(int i=0;i<cfg.length;i++){Process w;synchronized(this){w=workers[i];}if(w==null)return;bridges[i].ready(w);}
+            for(int i=0;i<cfg.length;i++){Process w;synchronized(this){w=workers[i];}if(w==null)return;ready(bridges[i],w);}
+            if(n!=serial||closed)return;
+            if(guard==null)start();
             if(n!=serial||closed)return;
             fails=0;say("ACTIVE "+n);
         }catch(Exception e){
@@ -221,6 +224,10 @@ final class Keeper implements AutoCloseable {
             if(n==serial&&!closed)say("FAIL "+n+" "+(e instanceof UnknownHostException?"dns":"network".equals(e.getMessage())?"network":"lock".equals(e.getMessage())?"lock":"core"));
             if(guard==null)close();
         }
+    }
+    /** A slow computer gets more time, as long as the core is alive. */
+    private static void ready(Bridge b,Process w)throws Exception{
+        for(int i=0;;i++)try{b.ready(w);return;}catch(IOException slow){if(i==3||!w.isAlive())throw slow;}
     }
     private void firewall(InetAddress to,int port)throws Exception{
         Integer old=endpoints.get(to);if(old!=null&&old==port)return;

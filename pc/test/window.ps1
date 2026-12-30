@@ -21,9 +21,13 @@ Start-Sleep 5;$r=New-Object V.M+R
 if($w){[void][V.M]::SetForegroundWindow($w.MainWindowHandle);[void][V.M]::GetWindowRect($w.MainWindowHandle,[ref]$r);"window '$($w.MainWindowTitle)' $($r.L),$($r.T) $($r.Rt),$($r.B) memory $([int]($w.WorkingSet64/1MB)) MB"}
 Start-Sleep 1;Shot 'win-1-off'
 $s=Vela '--status';"status: $s";Check 'the second start talks to the first' ($s.Length -gt 0)
-"on: $(Vela '--on')";for($i=0;$i -lt 60;$i++){Start-Sleep 1;if((Get-NetAdapter vela0 -ErrorAction SilentlyContinue).Status -eq 'Up'){break}}
-Start-Sleep 6;"status: $(Vela '--status')"
-$c=curl.exe -4 -sS -m 20 -o NUL -w '%{http_code}' https://www.gstatic.com/generate_204;Check "web through the window's tunnel ($c)" ($c -eq '204' -and (Get-NetAdapter vela0 -ErrorAction SilentlyContinue).Status -eq 'Up')
+# Several times: a fault that comes once in ten starts must not hide. The first start after the installation counts most.
+for($n=1;$n -le 4;$n++){
+  $t=Get-Date;"on $n`: $(Vela '--on')";for($i=0;$i -lt 60;$i++){Start-Sleep 1;if((Vela '--status') -eq 'Connected'){break}}
+  "status: $(Vela '--status') after $([int]((Get-Date)-$t).TotalSeconds) s"
+  $c=curl.exe -4 -sS -m 20 -o NUL -w '%{http_code}' https://www.gstatic.com/generate_204;Check "web through the window's tunnel $n ($c)" ($c -eq '204' -and (Get-NetAdapter vela0 -ErrorAction SilentlyContinue).Status -eq 'Up')
+  if($n -lt 4){[void](Vela '--off');for($i=0;$i -lt 30;$i++){Start-Sleep 1;if(-not (Get-NetAdapter vela0 -ErrorAction SilentlyContinue)){break}};Start-Sleep 1}
+}
 Start-Sleep 2;Shot 'win-2-on'
 # The right button over the list of servers.
 $x=[int]($r.L+($r.Rt-$r.L)*.84);$y=[int]($r.T+($r.B-$r.T)*.42);[void][V.M]::SetCursorPos($x,$y);Start-Sleep -Milliseconds 400;[V.M]::mouse_event(8,0,0,0,0);[V.M]::mouse_event(16,0,0,0,0);Start-Sleep 2;Shot 'win-3-menu'
