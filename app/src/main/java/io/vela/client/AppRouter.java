@@ -27,8 +27,9 @@ final class AppRouter implements AutoCloseable {
         this.app=app;
         cm=app.getSystemService(ConnectivityManager.class);
         targets.add(primary);
-        for(Map.Entry<String,String> rule:app.data.apps.entrySet()){
-            Vault.Entry e=app.data.entries.get(rule.getValue());
+        Vault.Data data=app.live();
+        for(Map.Entry<String,String> rule:data.apps.entrySet()){
+            Vault.Entry e=data.entries.get(rule.getValue());
             if(e==null||e.p.plain||e.p.blocked)throw new IOException("Invalid application rule");
             int uid;
             try{uid=app.getPackageManager().getApplicationInfo(rule.getKey(),0).uid;}

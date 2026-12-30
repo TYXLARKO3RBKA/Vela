@@ -151,7 +151,7 @@ public final class Win {
             }
             app.prefs.edit().putBoolean(Host.LOCK,false).commit();
         });
-        Checks.check("the network has a name for the rule",()->{String n=Nets.pick(run(20,Nets.command()),true);System.out.println("     "+n);Checks.yes(!n.isEmpty(),"no name");});
+        Checks.check("the network has a name for the rule",()->{Nets.Net n=Nets.windows(run(20,Nets.command()));System.out.println("     "+n.name+" · id "+!n.id.isEmpty()+" · router "+!n.mac.isEmpty());Checks.yes(!n.name.isEmpty(),"no name");Checks.yes(!n.id.isEmpty(),"no id");});
         Checks.check("start with the system: written and removed",()->{
             for(int i=0;i<5;i++){Autostart.set(true);Checks.yes(Autostart.on(),"not set");Autostart.set(false);Checks.yes(!Autostart.on(),"left");}
             Autostart.set(true);Checks.yes(Autostart.on(),"not set");String s=wait("(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run').Vela");Checks.yes(s.contains("Vela.cmd\" --hidden"),s);

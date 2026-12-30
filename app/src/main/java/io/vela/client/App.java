@@ -50,6 +50,9 @@ public final class App extends Application {
     /** Opens an empty Vela or returns to the real one. A running VPN would show that there is a server. */
     void decoy(boolean on){
         if(vault.decoy==on)return;
+        // A proxy without the VPN is a session of its own. Its panel tells the server and the password.
+        if(on&&share!=null)stopShare();
+        if(on&&state!=OFF&&kept==null)kept=data;
         if(on&&state!=OFF)startService(new android.content.Intent(this,Tunnel.class).setAction(Tunnel.STOP));
         vault.side(on);busy=false;pendingMessage=null;Refresh.Run asked=deviceRequest;if(asked!=null)asked.cancel();clearMeasurements();lastError="";
         if(on){data=new Vault.Data();locked=false;changed();}else load();
@@ -69,6 +72,12 @@ public final class App extends Application {
     Refresh.Run refreshRun;
     volatile Refresh.Run deviceRequest;
     Vault.Data data=new Vault.Data();
+    /**
+     * What a tunnel works with that outlives the change to the empty Vela: Android does not let an always-on VPN stop.
+     * With the empty data it would lose its chain and its rules and go to the exit server directly.
+     */
+    volatile Vault.Data kept;
+    Vault.Data live(){Vault.Data d=kept;return d==null?data:d;}
     boolean busy=true,locked=false;
     Trial trial;
     int state=OFF,serial;
@@ -117,7 +126,7 @@ public final class App extends Application {
         io.execute(()->{
             try {
                 Vault.Data read=vault.load();
-                ui.post(()->{if(side!=vault.epoch)return;data=read;busy=false;locked=false;changed();Expiry.sync(this);});
+                ui.post(()->{if(side!=vault.epoch)return;data=read;kept=null;busy=false;locked=false;changed();Expiry.sync(this);});
             } catch(Exception ex) {
                 ui.post(()->{if(side!=vault.epoch)return;locked=true;busy=false;changed();});
             }

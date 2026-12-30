@@ -26,12 +26,12 @@ final class TunLine implements Line {
     TunLine(App app,int number,VpnService.Builder b)throws Exception{
         this.app=app;this.number=number;
         Tuning t=app.tunnel==null?Tuning.read(app):app.tunnel.tuning;
-        JSONObject r=Profile.obj("mtu",b.mtu,"ip",b.v4&&b.v6?0:b.v4?1:2,"rules",app.data.routes,"access",app.data.access,
+        JSONObject r=Profile.obj("mtu",b.mtu,"ip",b.v4&&b.v6?0:b.v4?1:2,"rules",app.live().routes,"access",app.live().access,
             "guard",t.guard,"strict",app.prefs.getBoolean(Host.LOCK,false),
             "dns",t.resolver.isEmpty()?"https://"+(b.dns.contains(":")?"["+b.dns+"]":b.dns)+"/dns-query":t.resolver,
             "only",new JSONArray(b.only),"except",new JSONArray(b.except));
         JSONObject apps=new JSONObject();List<String> ids=targets(app);
-        for(Map.Entry<String,String> e:app.data.apps.entrySet())if(ids.contains(e.getValue()))apps.put(e.getKey(),1+ids.indexOf(e.getValue()));
+        for(Map.Entry<String,String> e:app.live().apps.entrySet())if(ids.contains(e.getValue()))apps.put(e.getKey(),1+ids.indexOf(e.getValue()));
         r.put("apps",apps);
         File jre=new File(System.getProperty("java.home"),Session.WINDOWS?"bin\\javaw.exe":"bin/java");
         List<String> cmd=new ArrayList<>(List.of(jre.getPath(),"-Xmx96m","-XX:+UseSerialGC","-cp",System.getProperty("java.class.path"),Root.class.getName(),Session.folder.getCanonicalPath()));
@@ -80,7 +80,7 @@ final class TunLine implements Line {
     }
     private static String read(InputStream in)throws IOException{StringBuilder s=new StringBuilder();for(int c;(c=in.read())>=0&&c!='\n'&&s.length()<200;)if(c!='\r')s.append((char)c);return s.toString();}
     private static PrintStream stream(OutputStream o)throws IOException{return new PrintStream(o,true,"UTF-8");}
-    static List<String> targets(App app){return new ArrayList<>(new TreeSet<>(app.data.apps.values()));}
+    static List<String> targets(App app){return new ArrayList<>(new TreeSet<>(app.live().apps.values()));}
     private void accept(String s){
         String[] f=s.split(" ");
         switch(f[0]){
@@ -93,7 +93,7 @@ final class TunLine implements Line {
     private void dead(){closed=true;live=false;answers.add("END");}
     @Override public synchronized void use(Profile p,String config,RemoteEngine owner)throws Exception{
         int n=++serial;answers.clear();
-        Vault.Data d=app.data;Vault.Entry hop=d.entries.get(d.hop);
+        Vault.Data d=app.live();Vault.Entry hop=d.entries.get(d.hop);
         JSONObject r=Profile.obj("main",Keeper.row(p),"strong",Shield.strong(app.prefs));
         if(hop!=null)r.put("hop",Keeper.row(hop.p));
         JSONArray more=new JSONArray();for(String id:targets(app)){Vault.Entry e=d.entries.get(id);if(e==null||e.p.plain||e.p.blocked)throw new IOException("Invalid application rule");more.put(Keeper.row(e.p));}

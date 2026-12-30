@@ -14,7 +14,7 @@ final class RemoteEngine implements Tunnel.Engine,AutoCloseable {
     RemoteEngine(App app,Class<? extends CoreService> cls){this.app=app;main=cls==CoreService.class;}
     String prepare(Profile p)throws Exception{return prepare(p,false);}
     private String prepare(Profile p,boolean probe)throws Exception{
-        profile=p;Vault.Data data=app.data;Vault.Entry entry=data.entries.get(data.hop);
+        profile=p;Vault.Data data=app.live();Vault.Entry entry=data.entries.get(data.hop);
         boolean first=probe&&entry!=null&&entry.p.id.equals(p.id);
         if(!first){
             String reason=Chain.problem(data,p);

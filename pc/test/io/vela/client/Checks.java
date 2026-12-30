@@ -139,7 +139,17 @@ public final class Checks {
             same(null,Pair.read("ABC"));same(null,Pair.read("UUUU-UUUU-UUUU-UUUU-UUUU-UUUU"));
         });
         check("network rule: only unknown networks turn the VPN on, a hand wins",()->{
-            same("Кафе: у дома",Nets.pick("802-3-ethernet:Кабель\n802-11-wireless:Кафе\\: у дома\ntun:vela0\n",false));same("Кабель",Nets.pick("802-3-ethernet:Кабель\n",false));same("Home 2",Nets.pick("\r\nHome 2\r\n",true));same("",Nets.pick("tun:vela0",false));
+            String out="802-3-ethernet:u1:eth0:Кабель\n802-11-wireless:u2:wlan0:Кафе\\: у дома\ntun:u3:vela0:vela0\n";
+            same("Кафе: у дома",Nets.pick(out,"wlan0")[3]);same("u1",Nets.pick(out,"eth0")[1]);same("u2",Nets.pick(out,"")[1]);same(null,Nets.pick("tun:u3:vela0:vela0",""));
+            List<String> routes=List.of("Iface Destination Gateway Flags RefCnt Use Metric Mask MTU Window IRTT","tun9 00000000 00000000 0001 0 0 1 00000000 0 0 0","wlan0 00000000 0100A8C0 0003 0 0 600 00000000 0 0 0","eth0 00000000 0101A8C0 0003 0 0 700 00000000 0 0 0");
+            String[] way=Nets.gateway(routes);same("wlan0 192.168.0.1",String.join(" ",way));same(null,Nets.gateway(routes.subList(0,2)));
+            same("aa:bb:cc:dd:ee:01",Nets.mac(List.of("192.168.0.1 0x1 0x2 aa:bb:cc:dd:ee:02 * eth0","192.168.0.1 0x1 0x2 AA:BB:CC:DD:EE:01 * wlan0"),way));same("",Nets.mac(List.of("192.168.0.1 0x1 0x0 00:00:00:00:00:00 * wlan0"),way));
+            Nets.Net home1=new Nets.Net("Wired connection 1","u1","aa:bb:cc:dd:ee:01",false);Set<String> mine=Set.of(home1.key(),"Old");
+            yes(Nets.known(mine,home1),"home is unknown");same("Wired connection 1",Nets.title(home1.key()));yes(!home1.key().contains("aa:bb"),"the router is stored openly");
+            yes(!Nets.known(mine,new Nets.Net("Wired connection 1","u1","aa:bb:cc:dd:ee:99",false)),"a copied name is trusted");yes(!Nets.known(mine,new Nets.Net("Wired connection 1","u7","aa:bb:cc:dd:ee:01",false)),"another connection is trusted");
+            yes(!Nets.known(mine,new Nets.Net("Wired connection 1","u1","",false)),"no router, but trusted");yes(!Nets.known(mine,new Nets.Net("Old","u1","aa:bb:cc:dd:ee:01",false)),"an old entry by name is trusted");same("",new Nets.Net("Cafe","u1","aa:bb:cc:dd:ee:01",true).key());
+            yes(Nets.secured("wpa-psk\n")&&Nets.secured("sae")&&!Nets.secured("")&&!Nets.secured("none")&&!Nets.secured("owe"),"security");
+            Nets.Net w=Nets.windows("\r\nHome 2\r\n{AB}\r\nAA-BB-CC-DD-EE-01\r\n");same("Home 2",w.name);yes(!w.key().isEmpty(),"no key on Windows");same("",Nets.windows("Home 2\r\n{AB}\r\n\r\n").key());same("",Nets.windows("").name);
             same(Nets.CONNECT,Nets.decide(false,App.OFF,false,true));same(Nets.NOTHING,Nets.decide(false,App.ON,false,true));same(Nets.DISCONNECT,Nets.decide(true,App.ON,true,true));
             same(Nets.NOTHING,Nets.decide(true,App.ON,false,true));same(Nets.NOTHING,Nets.decide(true,App.ON,true,false));same(Nets.NOTHING,Nets.decide(true,App.OFF,true,true));
         });

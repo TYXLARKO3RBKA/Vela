@@ -44,7 +44,7 @@ final class RemoteEngine implements Tunnel.Engine,ServiceConnection,AutoCloseabl
     /** The only place that turns a profile into a config, so every connection respects the chain. */
     String prepare(Profile profile)throws Exception{return prepare(profile,false);}
     private String prepare(Profile profile,boolean probe)throws Exception{
-        Vault.Data data=app.data;
+        Vault.Data data=app.live();
         Vault.Entry entry=data.entries.get(data.hop);
         // The entry itself is always contacted directly. That is what it is for.
         boolean first=probe&&entry!=null&&entry.p.id.equals(profile.id);

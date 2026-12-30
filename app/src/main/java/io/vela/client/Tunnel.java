@@ -444,8 +444,9 @@ public class Tunnel extends VpnService {
     }
     private String refusal(Profile main){
         String reason=Shield.refuse(app,main);
-        for(String id:app.data.apps.values()){
-            Vault.Entry e=app.data.entries.get(id);
+        Vault.Data data=app.live();
+        for(String id:data.apps.values()){
+            Vault.Entry e=data.entries.get(id);
             if(reason==null&&e!=null)reason=Shield.refuse(app,e.p);
         }
         return reason;
@@ -468,7 +469,7 @@ public class Tunnel extends VpnService {
         app.ui.removeCallbacks(retry);
         app.state=App.STARTING;app.started=0;
         app.lastError="";app.changed();updateNotice("Подключение");
-        String rules=app.data.routes;boolean access=app.data.access;
+        Vault.Data live=app.live();String rules=live.routes;boolean access=live.access;
         String dns=tuning.resolver;
         worker.execute(()->attach(id,selected,rules,access,dns));
     }
@@ -533,7 +534,7 @@ public class Tunnel extends VpnService {
                 if(HelperCore.supports(selected.p))speed=new Benchmark(new HelperCore(app,selected.p));
                 else{speed=new Benchmark();config=speed.attach(config,true);}
             }
-            if(Build.VERSION.SDK_INT>=AppRouter.SINCE&&!app.data.apps.isEmpty()&&next instanceof RemoteEngine){
+            if(Build.VERSION.SDK_INT>=AppRouter.SINCE&&!app.live().apps.isEmpty()&&next instanceof RemoteEngine){
                 router=new AppRouter(app,selected);
                 router.start(fd,next,config,policy,access,dns,tuning);
             }else next.start(config,fd.getFd());
@@ -922,7 +923,7 @@ public class Tunnel extends VpnService {
             fd=null;
             app.ui.post(()->{
                 if(app.tunnel==this){
-                    app.tunnel=null;
+                    app.tunnel=null;app.kept=null;
                     app.policyKnown=app.alwaysOn=app.lockdown=false;
                     app.started=app.rx=app.tx=0;app.checkedAt=-1;app.state=App.OFF;app.lastError=error;
                     app.changed();

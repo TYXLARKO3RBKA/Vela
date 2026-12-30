@@ -189,7 +189,10 @@ final class Words {
         ENGLISH.put("Свои сети","Your networks");
         ENGLISH.put("Нажми, чтобы убрать","Tap to remove");
         ENGLISH.put("Сейчас ты в этой сети. Добавить в свои","You are in this network now. Add it to yours");
-        ENGLISH.put("Своей считай только сеть с паролем: открытую с таким же именем может создать кто угодно.","Trust only a network with a password: anybody can create an open one with the same name.");
+        ENGLISH.put("Vela узнаёт свою сеть по имени, сохранённому подключению и роутеру. После замены роутера добавь её заново. Своей считай только сеть с паролем.","Vela knows your network by its name, the saved connection and the router. After a change of the router, add it again. Trust only a network with a password.");
+        ENGLISH.put("Запомнена только по имени. Убери её и добавь заново","Remembered by name only. Remove it and add it again");
+        ENGLISH.put("Сейчас ты в открытой сети. Добавить её в свои нельзя.","You are in an open network now. It cannot be added to yours.");
+        ENGLISH.put("Не удалось узнать роутер этой сети, поэтому добавить её в свои нельзя.","The router of this network is unknown, so it cannot be added to yours.");
         ENGLISH.put("Своя сеть","Your network");
         ENGLISH.put("Vela стоит в системной папке. Другие программы без прав администратора не могут изменить её файлы.","Vela is in a system folder. Programs without administrator rights cannot change its files.");
         ENGLISH.put("Сейчас Vela лежит в обычной папке. Вредная программа под твоей учётной записью может подменить её файлы и получить права администратора, когда ты включишь VPN.","Vela is in a usual folder. A malicious program of your account could replace its files and get administrator rights when you turn the VPN on.");
