@@ -1,6 +1,6 @@
 # Vela
 
-VPN-клиент для Android 9 и новее (ARM64), Linux (x64) и Windows 10 и 11 (x64). Vela подключается к твоим собственным серверам и подпискам. Серверы в приложение не входят.
+VPN-клиент для Android 9 и новее (ARM64 и 32-битный ARM), Linux (x64) и Windows 10 и 11 (x64). Vela подключается к твоим собственным серверам и подпискам. Серверы в приложение не входят.
 
 **[Скачать последний выпуск](https://github.com/TYXLARKO3RBKA/Vela/releases/latest)** · [Сайт](https://tyxlarko3rbka.github.io/Vela/) · [Telegram](https://t.me/velaclient)
 
@@ -36,6 +36,9 @@ export ANDROID_HOME=/путь/к/Android/Sdk
 
 # APK без подписи: build/arm64-v8a/aligned.apk
 VELA_UNSIGNED_ONLY=1 bash build.sh
+
+# То же для 32-битных устройств: build/armeabi-v7a/aligned.apk
+ABI=armeabi-v7a VELA_UNSIGNED_ONLY=1 bash build.sh
 
 # Тестовая Vela Beta со своим ключом: build/arm64-v8a/Vela.apk
 read -rs KEYPASS && export KEYPASS   # придумай пароль от 16 символов
@@ -84,8 +87,8 @@ Vela ищет, скачивает и ставит новую версию сам
 Для каждой новой версии:
 
 1. Подними `versionCode` и `versionName`, допиши раздел в `CHANGELOG.md`. Первые строки раздела увидят пользователи.
-2. Собери и подпиши APK. `sign-update.sh` и `release.sh` создадут рядом `update.json`. Для Beta: `VELA_BETA=1 bash build.sh` с прежним ключом, затем `python3 make-update.py Vela-5.3.1-Beta-arm64.apk`. Выкладывай ту сборку, которая стоит у людей: Vela и Vela Beta обновляются отдельно.
-3. На GitHub открой Releases → Draft a new release. Загрузи APK и `update.json`. Не ставь отметку «Set as a pre-release»: такие выпуски Vela не видит.
+2. Собери и подпиши APK. `sign-update.sh` подпишет обе сборки и создаст рядом `update.json` (ARM64) и `update-arm32.json` (32 бита). `release.sh` собирает только ARM64. Для Beta: `VELA_BETA=1 bash build.sh` с прежним ключом, затем `python3 make-update.py Vela-5.3.2-Beta-arm64.apk`. Выкладывай ту сборку, которая стоит у людей: Vela и Vela Beta обновляются отдельно.
+3. На GitHub открой Releases → Draft a new release. Загрузи оба APK, `update.json` и `update-arm32.json`. Не ставь отметку «Set as a pre-release»: такие выпуски Vela не видит.
 
 Вместо GitHub подойдёт любой сайт с HTTPS: впиши адрес папки, где лежат оба файла.
 
@@ -136,7 +139,7 @@ bash tests/descriptor.sh
 Для проверки установленной подписи после обновления используй Android SDK и доверенную копию прежнего APK.
 
 ~~~bash
-bash verify-android.sh Vela-5.3.1-Android-arm64.apk 64a056bf24e8094b31c23e687bc5df64d7c5c2d5eb45e0d51123beaa56c8ebfc
+bash verify-android.sh Vela-5.3.2-Android-arm64.apk 64a056bf24e8094b31c23e687bc5df64d7c5c2d5eb45e0d51123beaa56c8ebfc
 ~~~
 
 

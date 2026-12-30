@@ -12,7 +12,7 @@ d=$(mktemp -d)
 trap 'kill ${mock:-} ${core:-} 2>/dev/null || true; rm -rf "$d"' EXIT
 base=app/src/main/java/io/vela/client
 cp="$d:libs/json.jar:third-party/snakeyaml-2.5.jar"
-javac --release 11 -cp "$cp" -d "$d" "$base"/{Profile,Formats,Ovpn,Side,Awg,Crypt,Amnezia,Options,Bridge,Routes,Benchmark,LinkCheck}.java tests/LinkCheckIT.java
+javac --release 11 -cp "$cp" -d "$d" "$base"/{Profile,Formats,Ovpn,Side,Awg,Crypt,Amnezia,Options,Bridge,Routes,Geo,Benchmark,LinkCheck}.java tests/LinkCheckIT.java
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=one.one.one.one -addext "subjectAltName=DNS:one.one.one.one" -keyout "$d/key" -out "$d/crt" 2>/dev/null
 keytool -importcert -alias localhost -keystore "$d/store" -file "$d/crt" -storepass changeit -noprompt
 java -cp "$cp" io.vela.client.LinkCheckIT config "$d/test.json"

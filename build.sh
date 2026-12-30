@@ -22,11 +22,13 @@ if [[ -z "${CUSTOM_AAR:-}" ]]; then
     arm64-v8a)
       CUSTOM_AAR="$PWD/third-party/libv2ray-arm64.aar"
       echo "19507107832a22489eb530d5b213f7ac19631e4fbbc3f1c2c02138f959268061  $CUSTOM_AAR" |sha256sum -c ;;
-    x86_64|x86|armeabi-v7a)
+    armeabi-v7a)
+      CUSTOM_AAR="$PWD/third-party/libv2ray-arm.aar"
+      echo "9ca0c6d280158c5295f724b02b4ffd8f78422ed6eb94331b59ef569f0bf6ffb8  $CUSTOM_AAR" |sha256sum -c ;;
+    x86_64|x86)
       case "$ABI" in
         x86_64) arch=amd64 ;;
         x86) arch=386 ;;
-        armeabi-v7a) arch=arm ;;
       esac
       ABI="$ABI" bash rebuild-core.sh
       CUSTOM_AAR="$PWD/build/native/libv2ray-$arch.aar" ;;
@@ -40,14 +42,19 @@ grab zxing.jar https://repo.maven.apache.org/maven2/com/google/zxing/core/3.5.3/
 rm -rf "$OUT";mkdir -p "$OUT"/{classes,gen,pack/lib/"$ABI"}
 unzip -p "$CUSTOM_AAR" classes.jar > "$OUT/core.jar"
 unzip -p "$CUSTOM_AAR" "jni/$ABI/libgojni.so" > "$OUT/pack/lib/$ABI/libgojni.so"
-if [[ $ABI == arm64-v8a ]];then
+case "$ABI" in
+  arm64-v8a) box=sing-box.gz packed=5aadc79e401595cc45f048458f19dfa4ca29a68928103eeabd7eee961488e952 plain=61d873f959cae35e844cd8a6582d9e37163363abb0765caa9f6f4a82063d3e8e ;;
+  armeabi-v7a) box=sing-box-arm.gz packed=96f4192b04ad0d4305b8bed13b82e14b4c161a910ece2e53b0a3f5067ca29ae5 plain=17f3add992354d032b84f1b7628cc3907fd2c54d5239fbc22dbac837c4e709cd ;;
+  *) box= ;;
+esac
+if [[ -n $box ]];then
   # Android uses the minimal standalone build in third-party/singbox-android.
   # Recreate with rebuild-box-android.sh. Desktop releases keep their own pin.
-  box="$PWD/third-party/singbox-android/sing-box.gz"
-  echo "5aadc79e401595cc45f048458f19dfa4ca29a68928103eeabd7eee961488e952  $box" | sha256sum -c
+  box="$PWD/third-party/singbox-android/$box"
+  echo "$packed  $box" | sha256sum -c
   target="$OUT/pack/lib/$ABI/libvelabox.so"
   gzip -dc "$box" > "$target"
-  echo "61d873f959cae35e844cd8a6582d9e37163363abb0765caa9f6f4a82063d3e8e  $target" | sha256sum -c
+  echo "$plain  $target" | sha256sum -c
   chmod 700 "$target"
 fi
 "$TOOLS/aapt2" compile --dir "$SRC/res" -o "$OUT/res.zip"

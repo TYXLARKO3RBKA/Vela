@@ -153,6 +153,15 @@ public final class Checks {
             same(Nets.CONNECT,Nets.decide(false,App.OFF,false,true));same(Nets.NOTHING,Nets.decide(false,App.ON,false,true));same(Nets.DISCONNECT,Nets.decide(true,App.ON,true,true));
             same(Nets.NOTHING,Nets.decide(true,App.ON,false,true));same(Nets.NOTHING,Nets.decide(true,App.ON,true,false));same(Nets.NOTHING,Nets.decide(true,App.OFF,true,true));
         });
+        check("ping by TCP and ICMP goes to the server, and never into the tunnel",()->{
+            try(ServerSocket door=new ServerSocket(0,8,InetAddress.getByName("127.0.0.1"))){
+                Profile p=Profile.parse("vless://3b1f7c5a-0000-4000-8000-000000000001@127.0.0.1:"+door.getLocalPort()+"?type=tcp&security=reality&flow=xtls-rprx-vision&sni=www.example.org&fp=chrome&pbk="+"0".repeat(43)+"&sid=ab12#P");
+                yes(Ping.run(p,Ping.TCP,1000,3,()->false)>0,"tcp");long echo=Ping.run(p,Ping.ICMP,1000,3,()->false);yes(echo>0&&echo<900,"icmp "+echo);
+                prefs.edit().putInt(Ping.METHOD,Ping.TCP).commit();same(Ping.TCP,Ping.method(app()));int was=app().state;
+                try{app().state=App.ON;same(Ping.HTTPS,Ping.method(app()));prefs.edit().putInt(Host.MODE,1).commit();same(Ping.TCP,Ping.method(app()));}
+                finally{app().state=was;prefs.edit().putInt(Host.MODE,0).commit();}
+            }finally{prefs.edit().remove(Ping.METHOD).commit();}
+        });
         linux("a folder that the user can write to is not called safe",()->{
             File dir=new File(home.getParentFile(),"place");new File(dir,"runtime/bin").mkdirs();for(String f:new String[]{"Vela.jar","xray","sing-box","runtime/bin/java"})new File(dir,f).createNewFile();new File(dir,"lib").mkdirs();new File(dir,"runtime/lib").mkdirs();
             yes(!Place.closed(dir),"an open folder is called safe");yes(!Place.closed(new File("/nowhere/vela")),"a missing one too");

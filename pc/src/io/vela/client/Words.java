@@ -13,9 +13,9 @@ final class Words {
     }
     private static void put(String phone,String own,String english){PC.put(phone,own);ENGLISH.put(own,english);}
     static{
-        put("Версия 5.3.1 · Android · Xray-core 26.12.22 · sing-box 1.14.11-vela.1\n\nVela работает с твоими серверами. Ключи и подписки хранятся на устройстве в зашифрованном виде. Приложение не содержит рекламы и аналитики.",
-            "Версия 5.3.1 · "+(Session.WINDOWS?"Windows":"Linux")+" · Xray-core 26.11.9 · sing-box 1.14.10\n\nVela работает с твоими серверами. Ключи и подписки хранятся на этом компьютере в зашифрованном виде. Программа не содержит рекламы и аналитики.",
-            "Version 5.3.1 · "+(Session.WINDOWS?"Windows":"Linux")+" · Xray-core 26.11.9 · sing-box 1.14.10\n\nVela works with your servers. Keys and subscriptions are stored encrypted on this computer. There are no ads and no analytics.");
+        put("Версия 5.3.2 · Android · Xray-core 26.12.22 · sing-box 1.14.11-vela.1\n\nVela работает с твоими серверами. Ключи и подписки хранятся на устройстве в зашифрованном виде. Приложение не содержит рекламы и аналитики.",
+            "Версия 5.3.2 · "+(Session.WINDOWS?"Windows":"Linux")+" · Xray-core 26.11.9 · sing-box 1.14.10\n\nVela работает с твоими серверами. Ключи и подписки хранятся на этом компьютере в зашифрованном виде. Программа не содержит рекламы и аналитики.",
+            "Version 5.3.2 · "+(Session.WINDOWS?"Windows":"Linux")+" · Xray-core 26.11.9 · sing-box 1.14.10\n\nVela works with your servers. Keys and subscriptions are stored encrypted on this computer. There are no ads and no analytics.");
         put("Лёгкий режим скрывает фон и график на главной, отключает скорость в уведомлении и освобождает закрытые вкладки. Настройки сохраняются.","Лёгкий режим скрывает фон и график на главной и освобождает закрытые вкладки. Настройки сохраняются.","Light mode hides the background and the chart on the home page and frees closed tabs. Settings are kept.");
         put("Android не предоставил идентификатор устройства","Не удалось создать код устройства","Could not create a device code");
         put("Оригинал останется на устройстве","Оригинал останется на месте","The original stays where it is");

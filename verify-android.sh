@@ -27,7 +27,7 @@ verify_package(){
     badging=$("$tools/aapt2" dump badging "$apk")
     [[ $badging == "package: name='$pkg' "* ]] || die 'Unexpected Android package'
     if grep -q '^application-debuggable' <<<"$badging";then die 'Debuggable APK rejected';fi
-    grep -Fxq "native-code: 'arm64-v8a'" <<<"$badging" || die 'Expected Android ARM64 only'
+    grep -Exq "native-code: '(arm64-v8a|armeabi-v7a)'" <<<"$badging" || die 'Expected one kind of Android ARM only'
     code=$(sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p" <<<"$badging")
     version=$(sed -n "s/^package: .*versionName='\([0-9.]*\)'.*/\1/p" <<<"$badging")
     [[ $code =~ ^[1-9][0-9]{0,9}$ && $version =~ ^[0-9]+(\.[0-9]+){1,2}$ ]] || die 'Unexpected version'

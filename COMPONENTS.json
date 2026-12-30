@@ -568,6 +568,11 @@
       "name": "libv2ray-arm64.aar",
       "version": "26.12.22-vela",
       "sha256": "19507107832a22489eb530d5b213f7ac19631e4fbbc3f1c2c02138f959268061"
+    },
+    {
+      "name": "libv2ray-arm.aar",
+      "version": "26.12.22-vela",
+      "sha256": "9ca0c6d280158c5295f724b02b4ffd8f78422ed6eb94331b59ef569f0bf6ffb8"
     }
   ]
 }

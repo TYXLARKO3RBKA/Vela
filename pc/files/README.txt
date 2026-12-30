@@ -1,4 +1,4 @@
-Vela 5.3.1 для Linux и Windows (x64)
+Vela 5.3.2 для Linux и Windows (x64)
 
 Запуск в Linux
 1. Распакуй архив.

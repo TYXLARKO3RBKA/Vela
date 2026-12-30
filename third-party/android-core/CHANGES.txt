@@ -5,5 +5,8 @@ golang.org/x/net v0.65.0 and golang.org/x/crypto v0.61.0. Built with Go 1.27.5.
 In Xray-core cb0b20ee851d (v26.12.22), Vela changes proxy/tun/tun_android.go
 to preserve the system descriptor even if nonblocking mode fails.
 The full replacement file is in ../xray-android/ under MPL-2.0.
+For 32-bit processors rebuild-core.sh also changes proxy/wireguard/tun_linux.go:
+capget() gets room for the two structures that it writes. Without it WireGuard
+ends the process. Vela 5.3.2, MPL-2.0.
 The build excludes the unused GeoIP and GeoSite data files.
 The original upstream source archives and their notices are retained.

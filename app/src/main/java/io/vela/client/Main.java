@@ -548,7 +548,7 @@ public final class Main extends Design {
         for(Map.Entry<String,TextView> e:tileDelays.entrySet()){
             String id=e.getKey(),delay=id.equals(app.data.selected)&&app.state==App.VERIFY?"…":app.delay(id);TextView t=e.getValue();
             if(!delay.contentEquals(t.getText()))t.setText(delay);
-            Long ms=app.ping.get(id);t.setTextColor(ms==null||app.tasks.containsKey(id)?a.muted:ms<0?a.bad:ms<200?a.good:a.muted);
+            Long ms=app.shown(id);t.setTextColor(ms==null||app.tasks.containsKey(id)?a.muted:ms<0?a.bad:ms<200?a.good:a.muted);
         }
     }
     void applyLayout(){
@@ -999,9 +999,9 @@ public final class Main extends Design {
         long ms=Long.MAX_VALUE;
         for(Vault.Entry e:app.data.entries.values()){
             if(e.p.blocked||e.p.plain)continue;
-            Long t=app.ping.get(e.id);
+            Long t=Ping.method(app)==Ping.HTTPS?app.ping.get(e.id):app.quick.get(e.id);
             if(t==null||t<0)continue;
-            long score=app.quality.score(e.id,t);
+            long score=app.direct(e.id)?t:app.quality.score(e.id,t);
             if(score<ms){ms=score;best=e;}
         }
         if(best==null)app.message("Нет успешных измерений");
@@ -1059,13 +1059,13 @@ public final class Main extends Design {
             checkAll.setText(tr(cancel?"Остановить":pending?"Проверка…":"Проверить все"));
             checkAll.setEnabled(cancel||!pending);checkAll.setAlpha(pending&&!cancel?.6f:1);
         }
-        if(quick!=null)quick.setVisibility(!pending&&app.ping.values().stream().anyMatch(x->x>=0)?View.VISIBLE:View.GONE);
+        if(quick!=null)quick.setVisibility(!pending&&app.data.entries.keySet().stream().anyMatch(x->{Long ms=app.shown(x);return ms!=null&&ms>=0;})?View.VISIBLE:View.GONE);
         for(Map.Entry<String,TextView> e:delays.entrySet()){
             String id=e.getKey();TextView t=e.getValue();
             String delay=app.delay(id);
             if(id.equals(app.data.selected)&&app.state==App.VERIFY)delay="…";
             if(!delay.contentEquals(t.getText()))t.setText(delay);
-            Long ms=app.ping.get(id);
+            Long ms=app.shown(id);
             t.setTextColor(ms==null||app.tasks.containsKey(id)?a.muted:ms<0?a.bad:ms<200?a.good:a.muted);
         }
     }
@@ -1168,7 +1168,7 @@ public final class Main extends Design {
     }
     private void entryList(){
         Sheet s=new Sheet("Входной сервер");
-        for(Vault.Entry e:Rescue.candidates(app.data,app.ping)){Long ms=app.ping.get(e.id);s.item("server",e.name(),e.p.protocol+(ms==null||ms<0?"":" · "+app.delay(e.id)),()->swap(e.id));}
+        for(Vault.Entry e:Rescue.candidates(app.data,app.ping)){Long ms=app.ping.get(e.id);s.item("server",e.name(),e.p.protocol+(ms==null||ms<0?"":" · "+App.delay(ms)),()->swap(e.id));}
         s.show();
     }
     private void rescue(){

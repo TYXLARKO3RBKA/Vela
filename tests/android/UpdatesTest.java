@@ -20,6 +20,10 @@ public class UpdatesTest {
         for(String bad:new String[]{"","# only","http://github.com/dev/Vela","https://github.com/dev","https://user@example.org/a","https://example.org/../a","https://github.com/имя/Vela"})
             assertEquals(bad,"",Ota.home(bad));
     }
+    @Test public void everyProcessorHasItsOwnNews(){
+        assertEquals("update.json",Ota.feed(new String[]{"arm64-v8a","armeabi-v7a","armeabi"}));assertEquals("update.json",Ota.feed(new String[]{"arm64-v8a"}));
+        assertEquals("update-arm32.json",Ota.feed(new String[]{"armeabi-v7a","armeabi"}));assertEquals("update.json",Ota.feed(new String[]{"x86_64"}));
+    }
     @Test public void redirects()throws Exception{
         URL hub=new URL("https://github.com/dev/Vela/releases/latest/download/"),own=new URL("https://example.org/vela/");
         for(String ok:new String[]{"https://github.com/dev/Vela/releases/download/v1/a.apk","https://release-assets.githubusercontent.com/x?sig=1","https://objects.githubusercontent.com:443/x"})

@@ -23,6 +23,14 @@ echo "309c55f70dec85dde690e0201eb14eb782a3ed210210f480ec5c18271bf82c82  $SOURCE"
 unzip -q "$SOURCE" -d "$TEMP"
 XRAY="$TEMP/Xray-core-cb0b20ee851d"
 cp third-party/xray-android/tun_android.go "$XRAY/proxy/tun/tun_android.go"
+if [[ $ARCH == arm || $ARCH == 386 ]]; then
+  # Vela, 2026-12-30 (MPL-2.0). capget() version 3 writes two structures, Xray has room for one. The kernel then
+  # overwrites the stack, and on 32 bits every WireGuard profile ends the core. The ARM64 core is not affected and stays as it was.
+  file="$XRAY/proxy/wireguard/tun_linux.go"
+  echo "a837b716261cde2d95e78b777b3e51cea74a3eb4d1a280ff5b689f61737fa762  $file" | sha256sum -c
+  sed -i 's/^\tvar data unix\.CapUserData$/\tvar data [2]unix.CapUserData/;s/unix\.Capget(&hdr, &data)/unix.Capget(\&hdr, \&data[0])/;s/(data\.Effective &/(data[0].Effective \&/' "$file"
+  [[ $(grep -cE '\[2\]unix\.CapUserData|&data\[0\]|data\[0\]\.Effective' "$file") == 3 ]] || { echo "The capget fix no longer applies" >&2; exit 1; }
+fi
 export GOBIN="$TEMP/bin" PATH="$TEMP/bin:$PATH"
 mkdir -p "$GOBIN" "$(go env GOPATH)/pkg/gomobile"
 cd "$TEMP"

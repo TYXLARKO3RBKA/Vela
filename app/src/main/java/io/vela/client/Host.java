@@ -5,6 +5,8 @@ final class Host {
     /** A constant, so the compiler drops desktop branches from the APK. */
     static final boolean PC=false;
     private Host(){}
+    /** The APK for 32-bit processors is a file of its own, so its news are too. */
+    static String feed(){return Ota.feed(android.os.Build.SUPPORTED_ABIS);}
     /** The desktop build speaks of the computer where the phone speaks of Android. */
     static String word(String text,boolean english){return english?Lang.english(text):text;}
     /** Lines of the menus that make no sense on a computer. */
@@ -17,6 +19,8 @@ final class Host {
     static void guard(Ui ui){}
     /** False where only programs with a proxy setting are protected. */
     static boolean everything(App app){return true;}
+    /** Vela itself is always outside its tunnel on a phone. */
+    static boolean tun(App app){return false;}
     /** The wide home screen exists only on a computer. */
     static boolean deck(Main m){return false;}
     static Object deck(Main m,android.widget.LinearLayout body){return null;}

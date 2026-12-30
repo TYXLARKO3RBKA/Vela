@@ -36,8 +36,22 @@ public final class App extends Application {
     final ExecutorService io=Executors.newSingleThreadExecutor();
     static final int PROBE_LIMIT=3;
     final ExecutorService probes=Executors.newFixedThreadPool(PROBE_LIMIT);
+    // Direct checks start no core, so more of them run together. The threads end when they are idle.
+    private final ThreadPoolExecutor taps=new ThreadPoolExecutor(Ping.LIMIT,Ping.LIMIT,5,TimeUnit.SECONDS,new LinkedBlockingQueue<>());
+    {taps.allowCoreThreadTimeOut(true);}
     final Map<String,Long> ping=new HashMap<>();
     final Map<String,String> pingHints=new HashMap<>();
+    // Answers to TCP and ICMP. They are only shown: everything that chooses a server reads "ping".
+    final Map<String,Long> quick=new HashMap<>();
+    final Map<String,String> quickHints=new HashMap<>();
+    /** The number for the screen. Two kinds never stand in one list, only the running server keeps its HTTPS answer. */
+    Long shown(String id){
+        if(Ping.method(this)==Ping.HTTPS)return ping.get(id);
+        Long ms=quick.get(id);return ms!=null||state==OFF||!id.equals(data.selected)?ms:ping.get(id);
+    }
+    /** Why the shown check failed. */
+    String shownHint(String id){return direct(id)?quickHints.get(id):pingHints.get(id);}
+    boolean direct(String id){return Ping.method(this)!=Ping.HTTPS&&quick.containsKey(id);}
     final Map<String,Integer> tasks=new ConcurrentHashMap<>();
     final Set<Runnable> listeners=new HashSet<>();
     SharedPreferences prefs;
@@ -210,14 +224,14 @@ public final class App extends Application {
                     for(Vault.Entry e:copy.entries.values()){
                         Vault.Entry old=data.entries.get(e.id);
                         if(old!=null&&old.p.mode!=e.p.mode){
-                            pingAt.remove(e.id);quality.samples.remove(e.id);tasks.remove(e.id);ping.remove(e.id);pingHints.remove(e.id);
+                            pingAt.remove(e.id);quality.samples.remove(e.id);tasks.remove(e.id);ping.remove(e.id);pingHints.remove(e.id);quick.remove(e.id);quickHints.remove(e.id);
                         }
                     }
                     if(copy.entries.size()>data.entries.size())journal.add(Options.Event.IMPORT);
                     data=copy;busy=false;lastError="";Quick.update(this);Expiry.sync(this);
                     pingAt.keySet().retainAll(copy.entries.keySet());
                     quality.samples.keySet().retainAll(copy.entries.keySet());ping.keySet().retainAll(copy.entries.keySet());tasks.keySet().retainAll(copy.entries.keySet());
-                    pingHints.keySet().retainAll(copy.entries.keySet());
+                    pingHints.keySet().retainAll(copy.entries.keySet());quick.keySet().retainAll(copy.entries.keySet());quickHints.keySet().retainAll(copy.entries.keySet());
                     if(!msg.isEmpty())message(msg);
                     changed();
                     if(onSuccess!=null)ui.post(()->{if(side==vault.epoch)onSuccess.run();});
@@ -350,6 +364,7 @@ public final class App extends Application {
         "Соединение прервалось до завершения проверки.",
         "Проверка HTTPS не прошла. Точная причина неизвестна.",
         "Не удалось установить соединение REALITY.",
+        Ping.NO_TOOL,Ping.SILENT,
         Chain.HINT
     };
     static String probeHint(Throwable ex){
@@ -445,7 +460,7 @@ public final class App extends Application {
     }
     void clearMeasurements(){
         cancelPings();
-        ping.clear();pingHints.clear();pingAt.clear();quality.samples.clear();
+        ping.clear();pingHints.clear();pingAt.clear();quality.samples.clear();quick.clear();quickHints.clear();
         if(trial!=null)trial.interrupt();
     }
     void check(Collection<Vault.Entry> list){
@@ -458,7 +473,8 @@ public final class App extends Application {
         dispatchPings();changed();
     }
     private void dispatchPings(){
-        while(inFlight<PROBE_LIMIT&&!waiting.isEmpty()){
+        int way=Ping.method(this),wait=Ping.wait(this),tries=Ping.tries(this);
+        while(inFlight<(way==Ping.HTTPS?PROBE_LIMIT:Ping.LIMIT)&&!waiting.isEmpty()){
             Iterator<String> it=waiting.iterator();
             String id=it.next();it.remove();
             Integer job=tasks.get(id);
@@ -468,10 +484,10 @@ public final class App extends Application {
             Profile profile=e.p;
             String site=probe();
             inFlight++;
-            probes.execute(()->{
+            (way==Ping.HTTPS?probes:taps).execute(()->{
                 long ms=-1;String failure=null;
                 if(job.equals(tasks.get(id))){
-                    try{ms=measure(profile,site);}
+                    try{ms=way==Ping.HTTPS?measure(profile,site):Ping.run(profile,way,wait,tries,()->!job.equals(tasks.get(id)));}
                     catch(Exception|LinkageError ex){failure=probeHint(ex);}
                 }
                 long measured=ms;String hint=failure;
@@ -480,7 +496,9 @@ public final class App extends Application {
                     boolean valid=job.equals(tasks.get(id));
                     if(valid){
                         tasks.remove(id);
-                        if(site.equals(probe()))recordPing(id,measured,hint);
+                        if(way!=Ping.method(this)){}
+                        else if(way!=Ping.HTTPS){quick.put(id,measured);if(measured<0)quickHints.put(id,hint);else quickHints.remove(id);}
+                        else if(site.equals(probe()))recordPing(id,measured,hint);
                     }
                     dispatchPings();
                     if(valid)changed();
@@ -491,7 +509,9 @@ public final class App extends Application {
     }
     String delay(String id){
         if(tasks.containsKey(id))return "…";
-        Long ms=ping.get(id);
+        return delay(shown(id));
+    }
+    static String delay(Long ms){
         return ms==null?"—":ms<0?"Нет ответа":Math.max(1,ms)+" мс";
     }
     String elapsed(){

@@ -12,6 +12,7 @@ final class Host {
     static volatile String failure="";
     private Host(){}
     /** True: the whole computer. False: a local proxy without administrator rights. */
+    static String feed(){return Ota.WIDE;}
     static boolean tun(App app){return app.prefs.getInt(MODE,0)==0;}
     static boolean everything(App app){return tun(app);}
     static String failure(String usual){String s=failure;failure="";return s.isEmpty()?usual:s;}

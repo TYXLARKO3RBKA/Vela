@@ -443,14 +443,17 @@ abstract class Panels extends Features {
         String report=app.quality.report(e.id);if(!report.isEmpty())p.note(report);
         if(e.p.plain)p.note(Profile.PLAIN_WARNING);
         if(e.p.tcpOnly)p.note("Этот сервер передаёт только TCP. Сайты и сообщения работают, звонки и часть игр нет.");
-        String warning=app.pingHints.get(e.id);
+        String warning=app.shownHint(e.id);
         if(warning!=null&&!app.tasks.containsKey(e.id)){
-            p.group("Последняя проверка · "+App.CHECKS[app.probeIndex()]);
+            p.group("Последняя проверка · "+(app.direct(e.id)?!Ping.udp(e.p)&&Ping.method(app)==Ping.TCP?"TCP":"ICMP":App.CHECKS[app.probeIndex()]));
             p.note(warning);
         }
         if(e.p.blocked){
             p.note("У этого профиля нет защиты канала. Подключение и пинг заблокированы. Обнови подписку или добавь защищённый профиль.");
-        }else p.item("ping","Проверить пинг","HTTPS через этот сервер",()->checkOne(e));
+        }else {
+            int way=Ping.method(app);
+            p.item("ping","Проверить пинг",way==Ping.HTTPS?"HTTPS через этот сервер":way==Ping.TCP&&!Ping.udp(e.p)?"TCP до порта сервера":"ICMP до адреса сервера",()->checkOne(e));
+        }
         if(e.p.mode!=Profile.Mode.ORIGINAL)
             p.item("link","Режим соединения",e.p.mode==Profile.Mode.HTTP?"TCP + HTTP":"Vision по TCP",()->connectionMode(e));
         p.item("edit","Переименовать",null,()->rename(e));
@@ -496,7 +499,8 @@ abstract class Panels extends Features {
     }
     void checkOne(Vault.Entry e){
         if(e==null||e.p.blocked)return;
-        if(app.state!=App.OFF && e.id.equals(app.data.selected)){
+        // A tunnel without an answer is always checked by HTTPS: only that can bring it back.
+        if(app.state!=App.OFF&&e.id.equals(app.data.selected)&&(app.state!=App.ON||Ping.method(app)==Ping.HTTPS)){
             if(app.state==App.ON||app.state==App.UNREACHABLE)
                 startService(new Intent(this,Tunnel.class).setAction(Tunnel.TEST));
         }else app.check(Collections.singleton(e));
@@ -688,9 +692,9 @@ abstract class Panels extends Features {
     }
     void about(){
         Sheet p=new Sheet("О Vela");
-        p.note("Версия 5.3.1 · Android · Xray-core 26.12.22 · sing-box 1.14.11-vela.1\n\nVela работает с твоими серверами. Ключи и подписки хранятся на устройстве в зашифрованном виде. Приложение не содержит рекламы и аналитики.");
+        p.note("Версия 5.3.2 · Android · Xray-core 26.12.22 · sing-box 1.14.11-vela.1\n\nVela работает с твоими серверами. Ключи и подписки хранятся на устройстве в зашифрованном виде. Приложение не содержит рекламы и аналитики.");
         fill(p.body,new SupportCard(this));space(p.body,16);
-        p.note("Пинг показывает время HTTPS-запроса через сервер. В режиме строгой приватности проверка запускается вручную. Ошибка проверки не всегда означает, что VPN не работает.");
+        p.note("Пинг показывает время HTTPS-запроса через сервер или, по выбору, ответ сервера по TCP или ICMP. В режиме строгой приватности проверка запускается вручную. Ошибка проверки не всегда означает, что VPN не работает.");
         p.note("Счётчики за сеанс приблизительные. Они включают запросы проверки. Чтобы блокировать трафик даже при остановке приложения, включи системную защиту в разделе «Защита при обрыве».");
         p.note("Компоненты с открытым кодом");
         for(String file:new String[]{"NOTICE.txt","sing-box.txt","LGPL-3","GPL-3","MPL-2.0","Apache-2.0","OFL-nunito.txt","OFL-pixel.txt","OFL-mono.txt"})p.item("file",file,null,()->{
@@ -1249,6 +1253,30 @@ abstract class Panels extends Features {
         s.item("server","Прокси и хотспот","SOCKS5 и HTTP с паролем",this::sharePanel);
         s.show();
     }
+    void pingPanel(){
+        Sheet s=new Sheet("Пинг");
+        int way=Ping.chosen(app);String barrier=Ping.barrier(app);
+        if(way!=Ping.HTTPS&&barrier!=null)s.note(barrier);
+        for(int i=0;i<Ping.NAMES.length;i++){int v=i;s.item(i==0?"shield":"ping",Ping.NAMES[i],Ping.ABOUT[i],a.primary,way==i?"check":null,()->pingSet(Ping.METHOD,v));}
+        if(way!=Ping.HTTPS){
+            s.group("Для TCP и ICMP");
+            s.item("gear","Ждать ответа",Ping.WAITS[Tuning.number(app.prefs,Ping.WAIT,0,Ping.WAITS.length-1,1)],()->pingPick("Ждать ответа",Ping.WAIT,Ping.WAITS));
+            s.item("refresh","Повторов",Ping.COUNTS[Tuning.number(app.prefs,Ping.TRIES,0,Ping.COUNTS.length-1,1)],()->pingPick("Повторов",Ping.TRIES,Ping.COUNTS));
+            s.note("Из нескольких ответов Vela показывает средний по величине. TCP и ICMP идут напрямую: сервер увидит твой IP. Они показывают только путь до сервера, а не работу VPN. У серверов на UDP вместо TCP проверяется ICMP.");
+        }
+        s.note("Автовыбор, резервный сервер и проверка подключения всегда используют HTTPS.");
+        s.show();
+    }
+    private void pingPick(String name,String key,String[] values){
+        Sheet s=new Sheet(name);
+        for(int i=0;i<values.length;i++){int v=i;s.item("gear",values[i],null,a.primary,Tuning.number(app.prefs,key,0,values.length-1,1)==v?"check":null,()->pingSet(key,v));}
+        s.show();
+    }
+    private void pingSet(String key,int value){
+        app.prefs.edit().putInt(key,value).apply();
+        // Numbers of two kinds must not stand in one list. The HTTPS history stays for auto-select.
+        app.cancelPings();app.quick.clear();app.quickHints.clear();app.changed();pingPanel();
+    }
     void tunePick(String name,String key,String[] values){
         Sheet s=new Sheet(name);
         if(key.equals("delayMode"))s.note("Авто выбирает низкую задержку для VLESS REALITY TCP. Буфер 16 КиБ и более раннее восстановление могут помочь при нагрузке. Ручные параметры имеют приоритет.");
@@ -1555,7 +1583,8 @@ abstract class Panels extends Features {
         p.item("refresh","Восстановление связи","Переподключение и резервный сервер",this::preferences);
         p.item("link","Автообновление подписок",app.privateMode()?"Приостановлено":null,this::schedule);
         p.group("Проверка связи");
-        p.item("ping","Сайт проверки",App.CHECKS[app.probeIndex()],()->choices("Сайт проверки","checkSite",App.CHECKS,"ping"));
+        p.item("ping","Пинг",Ping.NAMES[Ping.chosen(app)],this::pingPanel);
+        p.item("globe","Сайт проверки",App.CHECKS[app.probeIndex()],()->choices("Сайт проверки","checkSite",App.CHECKS,"ping"));
         String[] times={"30 секунд","1 минута","2 минуты","5 минут"};
         if(app.privateMode())p.item("shield","Строгая приватность",privacySummary(),this::privacyMode);
         else p.item("refresh","Интервал",times[app.intervalIndex()],()->choices("Интервал проверки","checkTime",times,"refresh"));
@@ -1566,7 +1595,7 @@ abstract class Panels extends Features {
         p.item("globe","Язык · Language",app.prefs.getBoolean("en",false)?"English":"Русский",()->{
             app.prefs.edit().putBoolean("en",!app.prefs.getBoolean("en",false)).apply();recreate();
         });
-        p.item("info","О приложении","Vela 5.3.1 · Данные и лицензии",this::about);
+        p.item("info","О приложении","Vela 5.3.2 · Данные и лицензии",this::about);
         p.item("palette","Интерфейс","Тема, обои, часы и кнопки",this::stylePanel);
         p.item("ping","Тест скорости","Cloudflare · 5 MiB",this::speedMenu);
         gather(page,a.card);

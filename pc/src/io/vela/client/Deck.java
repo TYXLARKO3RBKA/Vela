@@ -160,7 +160,7 @@ final class Deck implements Host.Panel {
     @Override public void tick(){
         Vault.Entry e=app.data.current();if(e==null)return;
         boolean running=app.started!=0,en=english();Calendar t=Calendar.getInstance();Locale l=en?Locale.ENGLISH:Locale.forLanguageTag("ru");
-        String wait=app.state==App.VERIFY?"…":tr(app.delay(e.id));Long ms=app.ping.get(e.id);
+        String wait=app.state==App.VERIFY?"…":tr(app.delay(e.id));Long ms=app.shown(e.id);
         put(ping,wait);place.setTextColor(a.ink);put(place,Main.split(e)[1]);put(note,m.title.getText().toString());
         put(hours,String.format(Locale.ROOT,"%02d",t.get(Calendar.HOUR_OF_DAY)));put(minutes,String.format(Locale.ROOT,"%02d",t.get(Calendar.MINUTE)));
         put(date,(t.getDisplayName(Calendar.DAY_OF_WEEK,Calendar.LONG,l)+" • "+new java.text.SimpleDateFormat("d MMMM",l).format(t.getTime())).toUpperCase(l));

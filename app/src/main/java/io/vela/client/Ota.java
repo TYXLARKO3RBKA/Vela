@@ -58,6 +58,12 @@ final class Ota {
             return out.toString();
         }
     }
+    static final String WIDE="update.json",NARROW="update-arm32.json";
+    /** A phone with a 64-bit processor always gets the usual APK. */
+    static String feed(String[] abis){
+        List<String> all=Arrays.asList(abis);
+        return all.contains("armeabi-v7a")&&!all.contains("arm64-v8a")?NARROW:WIDE;
+    }
     static final String BROKEN="Сайт обновлений прислал непонятный ответ. Попробуй позже";
 
     private final URL home;
@@ -121,7 +127,7 @@ final class Ota {
         return c instanceof TunnelRequest?((TunnelRequest)c).stream():c.getInputStream();
     }
     Release check()throws IOException{
-        HttpURLConnection c=open("update.json",0);
+        HttpURLConnection c=open(Host.feed(),0);
         try{
             int status=c.getResponseCode();
             if(status==404)throw new Failure("Обновлений для Vela пока не выложено");

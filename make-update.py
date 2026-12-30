@@ -65,8 +65,9 @@ def main():
     data = apk.read_bytes()
     out = dict(package=package[1], code=int(package[2]), version=package[3], minSdk=int(minimum[1]), size=len(data),
                sha256=hashlib.sha256(data).hexdigest(), cert=signers[0].lower(), file=apk.name, notes=dict(ru=notes(package[3])))
-    target = apk.with_name('update.json')
+    abi = re.search(r"^native-code: '([^']+)'$", info, re.M) or stop('В APK должен быть один тип процессора')
+    target = apk.with_name({'arm64-v8a': 'update.json', 'armeabi-v7a': 'update-arm32.json'}.get(abi[1]) or stop('Нужен APK для ARM'))
     target.write_text(json.dumps(out, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
-    print(f'Готово: {target}\nЗагрузи в один выпуск GitHub два файла: {apk.name} и update.json')
+    print(f'Готово: {target}\nЗагрузи в один выпуск GitHub два файла: {apk.name} и {target.name}')
 
 main()

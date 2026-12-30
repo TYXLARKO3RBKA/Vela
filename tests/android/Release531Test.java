@@ -32,6 +32,7 @@ public class Release531Test {
         return "{\"package\":\""+app().getPackageName()+"\",\"code\":"+code+",\"version\":\""+version+"\",\"minSdk\":28,\"size\":"+file.length+",\"sha256\":\""+UpdateCheck.hex(UpdateCheck.sha256().digest(file))+"\",\"cert\":\""+cert+"\",\"file\":\"Vela-"+version+".apk\",\"notes\":{}}";
     }
     private Updates found(String version,byte[] file)throws Exception{
+        processor("arm64-v8a","armeabi-v7a");
         PackageInfo me=Shadows.shadowOf(app().getPackageManager()).getInternalMutablePackageInfo(app().getPackageName());me.setLongVersionCode(10);
         SigningInfo signer=Shadow.newInstanceOf(SigningInfo.class);Signature mark=new Signature("aabbcc");Shadows.shadowOf(signer).setSignatures(new Signature[]{mark});me.signingInfo=signer;
         cert=UpdateCheck.hex(UpdateCheck.sha256().digest(mark.toByteArray()));
@@ -39,6 +40,7 @@ public class Release531Test {
         Updates u=new Updates(app(),"https://github.com/dev/Vela/releases/latest/download/");u.direct=this::open;u.restore();assertEquals(Updates.FOUND,u.phase);return u;
     }
     private String cert;
+    private static void processor(String... abis){org.robolectric.shadows.ShadowBuild.setSupportedAbis(abis);}
     private void end(Updates u)throws Exception{for(int i=0;i<400&&u.phase==Updates.LOADING;i++){Thread.sleep(10);Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();}}
     @Test public void aVersionThatIsGoneGivesWayToTheNewest()throws Exception{
         byte[] fresh="the newest file".getBytes(StandardCharsets.US_ASCII);Updates u=found("5.2.0",new byte[]{1,2,3});
@@ -57,5 +59,10 @@ public class Release531Test {
         Updates u=found("5.2.0",new byte[]{1});u.download();end(u);assertEquals(Updates.FAILED,u.phase);
         site.put("update.json",about("5.3.0",12,new byte[]{9},cert).getBytes(StandardCharsets.UTF_8));u.check(false);for(int i=0;i<400&&u.phase==Updates.CHECKING;i++){Thread.sleep(10);Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();}
         assertEquals(Updates.FOUND,u.phase);assertEquals("5.3.0",u.release.version);
+    }
+    @Test public void a32BitPhoneAsksForItsOwnFile()throws Exception{
+        Updates u=found("5.2.0",new byte[]{1});processor("armeabi-v7a","armeabi");byte[] small={3,2};
+        site.put("update.json",about("5.3.0",12,new byte[]{6,4},cert).getBytes(StandardCharsets.UTF_8));site.put("update-arm32.json",about("5.3.0",12,small,cert).getBytes(StandardCharsets.UTF_8));site.put("Vela-5.3.0.apk",small);
+        u.download();end(u);assertEquals(Arrays.asList("update-arm32.json","Vela-5.3.0.apk"),asked);assertEquals(UpdateCheck.hex(UpdateCheck.sha256().digest(small)),u.release.sha);
     }
 }

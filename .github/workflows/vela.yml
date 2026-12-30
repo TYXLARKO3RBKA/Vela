@@ -37,3 +37,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 "$apk"
           python3 tests/android-package.py "$apk"
           VELA_BETA=0 VELA_APK="$apk" bash tests/android.sh
+          ABI=armeabi-v7a VELA_UNSIGNED_ONLY=1 bash build.sh
+          small="$PWD/build/armeabi-v7a/aligned.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 "$small"
+          python3 tests/android-package.py "$small"
