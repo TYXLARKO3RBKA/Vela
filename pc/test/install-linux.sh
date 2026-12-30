@@ -4,6 +4,8 @@ set -uo pipefail
 [[ "${GITHUB_ACTIONS:-}" == true ]] || { echo 'Only for a throw-away machine'; exit 1; }
 bad=0; check(){ if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; bad=1; fi; }
 unset DISPLAY WAYLAND_DISPLAY
+# The machines of GitHub leave /opt open to everybody, a usual system does not.
+sudo chmod 755 /opt
 work=$(mktemp -d); tar -xzf "$1"/Vela-*-linux-x64.tar.gz -C "$work"; src=$(echo "$work"/Vela-*)
 bash "$src/install.sh" && check 'a menu entry for one user' '[[ -s ~/.local/share/applications/vela.desktop ]]'
 bash "$src/install.sh" system

@@ -57,6 +57,13 @@ public final class Win {
         System.out.println("     routes: "+power("Get-NetRoute -DestinationPrefix '0.0.0.0/0'|%{\"$($_.InterfaceAlias) $($_.NextHop) $($_.RouteMetric)+$($_.InterfaceMetric)\"}").replaceAll("\\s*\\R","; "));
         for(String n:new String[]{"error.txt"}){File f=new File(dir,n);String t=f.exists()?Files.readString(f.toPath()):"-";System.out.println("     "+n+": "+t.substring(Math.max(0,t.length()-7000)).replace("\n","\n       "));}
     }
+    /** The helper with its own words, which nobody hears when Windows starts it. */
+    private static void helper(File program)throws Exception{
+        System.out.println("     alive: "+power("Get-CimInstance Win32_Process|Where-Object {$_.Name -match 'java|xray|sing-box|powershell'}|ForEach-Object {\"$($_.ProcessId) $($_.Name) $($_.CommandLine)\"}").replaceAll("(?m)(.{170}).*","$1").replace("\n","\n       "));
+        Process p=new ProcessBuilder(System.getProperty("java.home")+"\\bin\\java.exe","-cp",new File(program,"Vela.jar")+";"+new File(program,"lib")+"\\*","io.vela.client.Root",program.getPath()).redirectErrorStream(true).start();
+        try(PrintStream o=new PrintStream(p.getOutputStream(),true,"UTF-8")){o.println(Checks.setup());Thread.sleep(6000);o.println("STOP");}
+        if(!p.waitFor(20,TimeUnit.SECONDS))p.destroyForcibly();System.out.println("     helper: "+new String(p.getInputStream().readAllBytes(),StandardCharsets.UTF_8).replace("\n","\n       "));
+    }
     private static void step(String s)throws Exception{Checks.app().startService(new android.content.Intent(Checks.app(),Tunnel.class).setAction(s));}
     private static void until(int seconds,int state)throws Exception{
         long end=System.nanoTime()+seconds*1_000_000_000L;while(Checks.app().state!=state){if(System.nanoTime()>end)throw new AssertionError("wanted "+state+" state="+Checks.app().state+" "+Checks.app().lastError);Checks.turn(30);}
@@ -87,6 +94,9 @@ public final class Win {
             Checks.yes(wait("(Resolve-DnsName github.com -Type A -DnsOnly|Select -First 1).IPAddress").matches("(?s).*\\d+\\.\\d+.*"),"no names");
             Desk.main.page(0);long end=System.nanoTime()+15_000_000_000L;while(app.rx==0&&System.nanoTime()<end){web();Checks.turn(300);}Checks.yes(app.rx>0,"the counter stands");System.out.println("     rx "+app.rx+" tx "+app.tx);
         });
+        Checks.check("the helper starts every time",()->{
+            for(int i=0;i<6;i++){if(app.state!=App.OFF)step(Tunnel.STOP);until(60,App.OFF);Checks.turn(800);step(Tunnel.START);until(100,App.ON);}
+        });
         Checks.check("a killed core is replaced, the tunnel stays",()->{
             Checks.yes(app.state==App.ON,"not connected");wait("Get-Process xray|Stop-Process -Force");long end=System.nanoTime()+15_000_000_000L;
             while(app.state==App.ON&&System.nanoTime()<end)Checks.turn(30);Checks.yes(app.state!=App.ON,"not noticed");
@@ -105,7 +115,7 @@ public final class Win {
         });
         Checks.check("the lock of the network holds after a crash and is taken away",()->{
             // First by hand beside a usual tunnel: here a refusal of Windows is seen in words.
-            step(Tunnel.START);until(100,App.ON);WinLock hand=new WinLock();hand.enable(program);Checks.yes(WinLock.marked(),"no mark");Checks.same("204",web());hand.release();Checks.yes(!WinLock.marked(),"mark left");step(Tunnel.STOP);until(60,App.OFF);Checks.turn(1000);
+            step(Tunnel.START);try{until(100,App.ON);}catch(AssertionError e){helper(program);throw e;}WinLock hand=new WinLock();hand.enable(program);Checks.yes(WinLock.marked(),"no mark");Checks.same("204",web());hand.release();Checks.yes(!WinLock.marked(),"mark left");step(Tunnel.STOP);until(60,App.OFF);Checks.turn(1000);
             app.prefs.edit().putBoolean(Host.LOCK,true).commit();step(Tunnel.START);until(100,App.ON);Checks.same("204",web());
             // The interface thread stands still here, so Vela cannot repair anything meanwhile.
             power("Get-CimInstance Win32_Process|Where-Object {$_.CommandLine -match 'io.vela.client.Root'}|ForEach-Object {Stop-Process -Id $_.ProcessId -Force};Get-Process sing-box,xray -ErrorAction SilentlyContinue|Stop-Process -Force;Start-Sleep 2");

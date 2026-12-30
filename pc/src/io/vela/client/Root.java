@@ -12,18 +12,19 @@ public final class Root {
         Session.folder=new File(a[0]).getCanonicalFile();
         CoreUpdate.verify(Session.folder.toPath(),Session.WINDOWS);
         InputStream in=System.in;PrintStream out=new PrintStream(new FileOutputStream(FileDescriptor.out),true,"UTF-8");
-        Socket link=null;
+        Socket link=null;String[] key={};
         if(a.length==2){
             // Started through UAC: there is no pipe, and passwords come from a file only this user can read.
-            String[] key=java.nio.file.Files.readString(java.nio.file.Path.of(a[1])).trim().split(" ");
+            // It is read once: Vela deletes the file as soon as the connection stands.
+            key=java.nio.file.Files.readString(java.nio.file.Path.of(a[1])).trim().split(" ");
             link=new Socket(Proxy.NO_PROXY);link.connect(new InetSocketAddress(Bridge.HOST,Integer.parseInt(key[0])),5000);
             in=link.getInputStream();out=new PrintStream(link.getOutputStream(),true,"UTF-8");out.println(key[1]);
         }
         BufferedReader lines=new BufferedReader(new InputStreamReader(in,StandardCharsets.UTF_8));
         try{
             if(a.length==2){
-                String key=java.nio.file.Files.readString(java.nio.file.Path.of(a[1])).trim().split(" ")[2],got=lines.readLine();
-                if(got==null||!MessageDigest.isEqual(got.getBytes(StandardCharsets.UTF_8),key.getBytes(StandardCharsets.UTF_8)))return;
+                String got=lines.readLine();
+                if(got==null||!MessageDigest.isEqual(got.getBytes(StandardCharsets.UTF_8),key[2].getBytes(StandardCharsets.UTF_8)))return;
             }
             String first=lines.readLine();if(first==null)return;
             if(Session.WINDOWS)try{WinLock.recover();}catch(Exception stays){}else try{Firewall.recover();}catch(IOException noTables){}
