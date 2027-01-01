@@ -4,7 +4,7 @@ package io.vela.client;
 final class Crash {
     static void watch(App app){
         Thread.setDefaultUncaughtExceptionHandler((t,e)->{
-            String s=report("5.3.2",System.getProperty("os.name")+" "+System.getProperty("os.version")+" · Java "+Runtime.version().feature(),e);
+            String s=report("5.3.3",System.getProperty("os.name")+" "+System.getProperty("os.version")+" · Java "+Runtime.version().feature(),e);
             System.err.println(s);
             try{java.nio.file.Files.writeString(new java.io.File(android.content.Context.home,"crash.txt").toPath(),s);}catch(java.io.IOException ignored){}
             if(e instanceof OutOfMemoryError||e instanceof LinkageError)Runtime.getRuntime().halt(10);

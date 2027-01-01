@@ -10,10 +10,10 @@ key=$(realpath -e -- "$1")
 [[ -s $key && -f $key ]] || die 'Keystore is missing.'
 cd "$(dirname "$0")"
 cert=64a056bf24e8094b31c23e687bc5df64d7c5c2d5eb45e0d51123beaa56c8ebfc
-version=5.3.2
+version=5.3.3
 # SHA-256 of the unsigned APK. Fill in after building this version.
-arm64=85b90b2eb73035feaeb5b74ec1099f11f1d029fb6ae46a5f7ede4851cdc675bc
-arm32=3bfd6765d24732aba6d42f2f7a17202c4cfe58136e82455423b8c889da2406be
+arm64=c2c6bfd6a92926d31d42841add3b310cbe4dbec8ab978d457478a9498df9b0d9
+arm32=bcaab49e142b1b3b94c5c02a68ab64fcd6308834a1d2045174effb5d2ec7e51f
 for hash in "$arm64" "$arm32"; do [[ $hash =~ ^[0-9a-f]{64}$ ]] || die 'Set the SHA-256 of the freshly built unsigned APK.'; done
 for kind in arm64 arm32; do
   out=Vela-$version-Android-$kind.apk src=Vela-$version-$kind-unsigned.apk
