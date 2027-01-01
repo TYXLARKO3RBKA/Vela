@@ -47,7 +47,16 @@ final class Shield {
 
     static final int UNKNOWN=0,FULL=1,PARTIAL=2;
     /** Local check of the Android VPN network. Nothing is sent. */
-    static int routes(ConnectivityManager cm,int ip){
+    static boolean complete(boolean v4,boolean v6,Collection<InetAddress> dns,Tuning tuning){
+        if(tuning==null||dns.isEmpty()||v4!=(tuning.ip!=2)||v6!=(tuning.ip!=1))return false;
+        // Tuning.dns is a built-in numeric IP literal, never a hostname.
+        try{
+            InetAddress expected=InetAddress.getByName(tuning.dns);
+            for(InetAddress address:dns)if(!expected.equals(address))return false;
+            return true;
+        }catch(UnknownHostException invalid){return false;}
+    }
+    static int routes(ConnectivityManager cm,Tuning tuning){
         try{
             for(Network n:cm.getAllNetworks()){
                 NetworkCapabilities caps=cm.getNetworkCapabilities(n);
@@ -58,7 +67,7 @@ final class Shield {
                     if(r.getDestination().getAddress() instanceof Inet4Address)v4=true;else v6=true;
                 }
                 // Android blocks a family that the VPN did not configure.
-                return (v4||ip==2)&&(v6||ip==1)&&!link.getDnsServers().isEmpty()?FULL:PARTIAL;
+                return complete(v4,v6,link.getDnsServers(),tuning)?FULL:PARTIAL;
             }
         }catch(RuntimeException unavailable){}
         return UNKNOWN;

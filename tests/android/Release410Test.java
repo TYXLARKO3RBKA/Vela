@@ -27,6 +27,8 @@ public class Release410Test {
         assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",UpdateCheck.hex(expected));
         out.reset();UpdateCheck.copyVerified(new ByteArrayInputStream(apk),out,3,expected);
         assertArrayEquals(apk,out.toByteArray());
+        try{UpdateCheck.copyVerified(new ByteArrayInputStream(apk),out,4,expected);fail();}
+        catch(IOException refused){}
         for(byte[] other:new byte[][]{{97,98,100},{97,98},{97,98,99,100},{}}){
             try{UpdateCheck.copyVerified(new ByteArrayInputStream(other),out,3,expected);fail();}
             catch(IOException refused){}

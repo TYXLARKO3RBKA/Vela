@@ -25,3 +25,6 @@ keytool -genkeypair -storetype PKCS12 -keystore "$temp/tls.p12" -alias web -keya
 keytool -exportcert -keystore "$temp/tls.p12" -alias web -storepass changeit -file "$temp/tls.crt"
 keytool -importcert -keystore "$temp/tls.p12" -alias ca -storepass changeit -file "$temp/tls.crt" -noprompt
 java -cp "$cp" io.vela.client.TunnelRequestTest "$temp/tls.p12"
+if [[ ${VELA_TEST_OTA:-0} == 1 ]]; then
+  JSON_JAR="$temp/json.jar" bash tests/ota.sh
+fi

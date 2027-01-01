@@ -1,0 +1,21 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "maven"
+    directory: "/tests/android"
+    schedule:
+      interval: "weekly"
+  # The native builds also have pinned hashes. Rebuild and review those
+  # artifacts explicitly before accepting any Go dependency change.
+  - package-ecosystem: "gomod"
+    directories:
+      - "/third-party/android-core"
+      - "/third-party/singbox-android"
+    schedule:
+      interval: "weekly"
+    groups:
+      native-dependencies:
+        patterns: ["*"]

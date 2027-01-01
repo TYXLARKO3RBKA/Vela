@@ -20,6 +20,10 @@ final class Tuning {
     final String dns,resolver;
     static final String GUARD="noBypass401";
     final boolean adaptive,fast,strict,guard;
+    static boolean requireDns(SharedPreferences p){
+        return p.getBoolean("strict",false)||p.getBoolean(GUARD,false)
+            ||p.getBoolean(App.PRIVATE,true)||p.getBoolean("strictDns",true);
+    }
     static boolean only(SharedPreferences p){
         return !p.getBoolean(GUARD,false)&&p.getBoolean("onlyApps",false);
     }
@@ -73,7 +77,7 @@ final class Tuning {
         int choice=index(p,"dns",App.DNS.length);
         dns=(ip==2?DNS6:App.DNS)[choice];
         guard=p.getBoolean(GUARD,false);
-        strict=guard||p.getBoolean(App.PRIVATE,true)||p.getBoolean("strictDns",true);
+        strict=requireDns(p);
         resolver=!custom.isEmpty()?custom:strict?SECURE[choice]:access?Options.DOH:"";
     }
     private Tuning(Tuning old,SharedPreferences p){

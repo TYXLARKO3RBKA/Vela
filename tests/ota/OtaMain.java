@@ -18,3 +18,8 @@ public class OtaMain{
         }catch(Exception e){System.out.println(e.getClass().getSimpleName()+" "+e.getMessage());}
     }
 }
+
+// Standalone JVM fixture: app Host reads Build.SUPPORTED_ABIS on Android.
+final class Host {
+    static String feed(){return Ota.feed(new String[]{"arm64-v8a"});}
+}

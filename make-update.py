@@ -56,7 +56,7 @@ def main():
              'io.vela.client.beta': re.search(r'^beta=([0-9a-f]{64})$', (ROOT / 'verify-android.sh').read_text(), re.M).group(1)}
     name = 'Vela Beta' if package[1].endswith('.beta') else 'Vela'
     if signers[0].lower() != known.get(package[1]):
-        print(f'ВНИМАНИЕ: ключ не тот, которым подписаны прошлые сборки {name}. Те, у кого она стоит, обновиться не смогут.', file=sys.stderr)
+        stop(f'Сертификат или пакет не соответствует {name}. Манифест не создан.')
     else:
         print(f'Ключ прежний, сборка: {name}')
     address = [l.strip() for l in (ROOT / 'app/src/main/assets/updates.txt').read_text(encoding='utf-8').splitlines() if l.strip() and not l.strip().startswith('#')]

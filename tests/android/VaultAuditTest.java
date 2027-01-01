@@ -57,6 +57,10 @@ public class VaultAuditTest {
             byte[] intact=v.file.readFully();
             String wire=new String(intact,StandardCharsets.ISO_8859_1);
             Assert.assertFalse(wire.contains("private-token")||wire.contains("demo-password"));
+            TestKeys.temporary=null;
+            try{v.load();Assert.fail();}catch(IOException expected){}
+            try{v.save(d);Assert.fail();}catch(IOException expected){}
+            Assert.assertArrayEquals(intact,v.file.readFully());
             TestKeys.temporary=kg.generateKey();
             try{v.save(d);Assert.fail();}catch(BadPaddingException expected){}
             Assert.assertArrayEquals(intact,v.file.readFully());

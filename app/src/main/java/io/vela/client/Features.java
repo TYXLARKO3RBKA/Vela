@@ -691,11 +691,12 @@ abstract class Features extends Ui {
         });
         String[] keys={"reconnect","failover","strict"};
         String[] names={"Повторять после потери связи","Резервный сервер","Требовать блокировку Android"};
-        String[] tips={"Порог ошибок · "+Tuning.number(app.prefs,"missLimit",1,4,3),"Из той же группы, сначала избранные","Android 10+ · Блокировать без VPN"};
+        String[] tips={"Порог ошибок · "+Tuning.number(app.prefs,"missLimit",1,4,3),"Из той же группы, сначала избранные","Android 10+ · Требует системной блокировки без VPN и включает строгий DNS"};
         for(int i=0;i<keys.length;i++){
             String key=keys[i];boolean enabled=app.prefs.getBoolean(key,i==0);
             if(i==2&&Build.VERSION.SDK_INT<29)continue;
             p.item("shield",names[i],tips[i],a.primary,enabled?"check":null,()->{
+                if(key.equals("strict")&&!app.editable())return;
                 app.prefs.edit().putBoolean(key,!enabled).apply();preferences();
             });
         }
@@ -714,10 +715,11 @@ abstract class Features extends Ui {
         if(!app.editable())return;
         Sheet s=new Sheet("Защищённый DNS");
         protectSecret(s.dialog.getWindow());
-        boolean strict=app.guard()||app.privateMode()||app.prefs.getBoolean("strictDns",true);
+        boolean strict=Tuning.requireDns(app.prefs);
         s.item("shield","Строгий DNS",strict?"Включён":"Выключен",a.primary,strict?"check":null,()->{
             if(app.guard()){guardSettings();return;}
             if(app.privateMode()){privacyMode();return;}
+            if(app.prefs.getBoolean("strict",false)){preferences();return;}
             if(!app.editable())return;
             app.prefs.edit().putBoolean("strictDns",!strict).apply();dnsMenu();
         });

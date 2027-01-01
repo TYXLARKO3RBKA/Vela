@@ -157,6 +157,30 @@ public class HardeningTest {
         Shadows.shadowOf(p.signingInfo).setSignatures(new Signature[]{new Signature(new byte[]{1,2,3})});
         return p;
     }
+    @Test public void releaseMetadataMatchesSignedPackage()throws Exception{
+        PackageInfo old=pkg(41),next=pkg(42);
+        next.versionName="4.8.0";
+        String json=UpdatesTest.info(null,null).replace("io.vela.client",old.packageName)
+            .replace("b".repeat(64),Features.signerHash(old));
+        Ota.Release r=new Ota.Release(json);
+        assertTrue(Updates.matchesRelease(old,next,r));
+        assertFalse(Updates.matchesRelease(old,null,r));
+        for(String changed:new String[]{json.replace("4.8.0","4.8.1"),json.replace(":28,",":27,"),
+                json.replace(":42,",":43,"),json.replace(Features.signerHash(old),"c".repeat(64)),
+                json.replace(old.packageName,"io.vela.client")})
+            assertFalse(Updates.matchesRelease(old,next,new Ota.Release(changed)));
+    }
+    @Test public void routeStatusMatchesSessionAndResolver()throws Exception{
+        for(int ip=0;ip<3;ip++){
+            app.prefs.edit().putBoolean("tuneAuto",false).putInt("ipChoice",ip).commit();
+            Tuning t=new Tuning(app.prefs,1500,false);
+            InetAddress resolver=InetAddress.getByName(t.dns);
+            assertTrue(Shield.complete(ip!=2,ip!=1,List.of(resolver),t));
+            assertFalse(Shield.complete(ip!=2,ip==1,List.of(resolver),t));
+            assertFalse(Shield.complete(ip!=2,ip!=1,List.of(),t));
+            assertFalse(Shield.complete(ip!=2,ip!=1,List.of(resolver,InetAddress.getLoopbackAddress()),t));
+        }
+    }
     @Test public void updateMustPreserveIdentityAndManifestProtections(){
         PackageInfo old=pkg(28),next=pkg(29);
         assertTrue(Features.safeUpdate(old,next));

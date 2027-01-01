@@ -917,10 +917,10 @@ abstract class Panels extends Features {
             done[i]?"check":jobs[i]==null?null:"next",jobs[i]);
         if(level==Shield.WEAK)s.note("У этого сервера один постоянный ключ. Если его украдут, записанный раньше трафик можно будет расшифровать.");
         if(on){
-            int routes=Shield.routes(getSystemService(android.net.ConnectivityManager.class),app.prefs.getBoolean("tuneAuto",true)?0:Tuning.index(app.prefs,"ipChoice",3));
+            int routes=Shield.routes(getSystemService(android.net.ConnectivityManager.class),app.tunnel==null?null:app.tunnel.tuning);
             s.group("Проверка туннеля");
-            s.note(routes==Shield.FULL?"IPv4, IPv6 и DNS на этом телефоне направлены в VPN.":routes==Shield.PARTIAL?
-                "Не весь трафик направлен в VPN. Переподключись и проверь ещё раз.":"Android не показал маршруты VPN.");
+            s.note(routes==Shield.FULL?"Маршруты по умолчанию и DNS соответствуют настройкам туннеля.":routes==Shield.PARTIAL?
+                "Маршруты или DNS отличаются от настроек туннеля. Проверь подключение.":"Android не показал маршруты VPN.");
             s.item("shield","Проверка на утечки","IP, IPv6 и DNS одной кнопкой",this::leakPanel);
             s.item("globe","Проверить в браузере","Сторонний сайт ipleak.net",()->{
                 try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://ipleak.net/")));}
@@ -1567,7 +1567,7 @@ abstract class Panels extends Features {
         p.item("info","Память Vela","Замер ОЗУ и энергосбережение",this::memoryPanel);
         p.item("bolt","Работа в фоне",Tunnel.notificationsAllowed(this)?
                 "Уведомление VPN и батарея":"Разрешить уведомление VPN",this::backgroundPanel);
-        p.item("globe","DNS",app.data.resolver.isEmpty()&&(app.guard()||app.privateMode()||app.prefs.getBoolean("strictDns",true)||!app.data.access)?App.RESOLVERS[Tuning.index(app.prefs,"dns",App.RESOLVERS.length)]:"Android · "+App.RESOLVERS[Tuning.index(app.prefs,"dns",App.RESOLVERS.length)],()->choices("DNS-сервер","dns",App.RESOLVERS,"globe"));
+        p.item("globe","DNS",app.data.resolver.isEmpty()&&(Tuning.requireDns(app.prefs)||!app.data.access)?App.RESOLVERS[Tuning.index(app.prefs,"dns",App.RESOLVERS.length)]:"Android · "+App.RESOLVERS[Tuning.index(app.prefs,"dns",App.RESOLVERS.length)],()->choices("DNS-сервер","dns",App.RESOLVERS,"globe"));
         boolean only=app.prefs.getBoolean("onlyApps",false);
         int n=app.prefs.getStringSet(only?"included":"excluded",Collections.emptySet()).size();
         p.item("apps","Приложения",app.guard()?"Без обхода VPN":only?"Только выбранные · "+n:n==0?"Все через VPN":"Исключено · "+n,()->{

@@ -305,6 +305,10 @@ final class Lang {
             case "На сайте лежит другая сборка. Vela и Vela Beta обновляются отдельно":return "The site has a different build. Vela and Vela Beta are updated separately";
             case "У твоей Vela другая подпись. Обновить её отсюда нельзя, поставь APK от разработчика заново":return "Your Vela has a different signature. It cannot be updated from here, install the developer's APK again";
             case "Новая версия не поддерживает этот Android":return "The new version does not support this Android";
+            case "Подпись или данные APK не совпали с обновлением. Установка отменена":return "The APK signature or metadata does not match the update. Installation cancelled";
+            case "Android 10+ · Требует системной блокировки без VPN и включает строгий DNS":return "Android 10+ · Requires system VPN lockdown and enables strict DNS";
+            case "Маршруты по умолчанию и DNS соответствуют настройкам туннеля.":return "Default routes and DNS match the tunnel settings.";
+            case "Маршруты или DNS отличаются от настроек туннеля. Проверь подключение.":return "Routes or DNS differ from the tunnel settings. Check your connection.";
             case "Подпись файла не совпала с твоей Vela. Файл удалён":return "The file signature does not match your Vela. The file was deleted";
             case "Нет связи с сайтом обновлений. Проверь интернет":return "Cannot reach the update site. Check the internet";
             case "Загрузка прервалась. Скачанное сохранено":return "The download stopped. Downloaded data is kept";

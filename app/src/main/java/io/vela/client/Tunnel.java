@@ -119,7 +119,7 @@ public class Tunnel extends VpnService {
     private final Runnable unpause=this::resumeIfDue;
     long pauseLeft(){return app.state==App.PAUSED?Math.max(0,pausedUntil-SystemClock.elapsedRealtime()):0;}
     boolean canPause(){
-        return foreground&&!closing&&entry!=null&&!app.busy&&!app.alwaysOn&&!app.guard()
+        return foreground&&!closing&&entry!=null&&!app.busy&&!app.alwaysOn&&!app.guard()&&!app.prefs.getBoolean("strict",false)
             &&(app.state==App.ON||app.state==App.UNREACHABLE);
     }
     boolean pause(){
@@ -471,6 +471,15 @@ public class Tunnel extends VpnService {
         app.lastError="";app.changed();updateNotice("Подключение");
         Vault.Data live=app.live();String rules=live.routes;boolean access=live.access;
         String dns=tuning.resolver;
+        // Recheck after asynchronous vault loading and on every reconnect.
+        // On policy loss keep an existing TUN open, with its reader stopped.
+        if(app.prefs.getBoolean("strict",false)){
+            refreshPolicy();
+            if(!app.policyKnown||!app.lockdown){
+                worker.execute(()->hold(id,true));
+                return;
+            }
+        }
         worker.execute(()->attach(id,selected,rules,access,dns));
     }
     private static final String ADDRESS4="172.29.203.1",ADDRESS6="fd67:7665:6c61::1";
@@ -554,21 +563,22 @@ public class Tunnel extends VpnService {
     }
     // With no reader, the kernel queues or drops packets on the same TUN. There is
     // no intermediate stopService(), fd.close(), direct outbound or route change.
-    private void hold(long id){
+    private void hold(long id){hold(id,false);}
+    private void hold(long id,boolean needsLockdown){
         if(current(id))app.ui.post(()->{if(current(id)&&app.share!=null&&app.share.paired)app.stopShare();});
         if(!current(id))return;
         try{stopReader(false);}catch(Exception|LinkageError ignored){}
         boolean held=fd!=null&&fd.getFileDescriptor().valid();
         app.ui.post(()->{
             if(!current(id))return;
-            if(!held){finishTunnel(Host.failure("Не удалось создать VPN. Проверь разрешение в настройках Android"));return;}
+            if(!held){finishTunnel(needsLockdown?"Включи «Блокировать без VPN» в Android":Host.failure("Не удалось создать VPN. Проверь разрешение в настройках Android"));return;}
             generation++;
             cancelChecks();app.checkedAt=-1;
             // A stable local run resets backoff even with all external probes off.
             if(summary.stable(SystemClock.elapsedRealtime()))retries=0;
             summary.held();
             app.started=0;app.state=App.HOLD;app.changed();
-            updateNotice("Трафик приостановлен. Восстанавливаем VPN");
+            updateNotice(needsLockdown?"Включи «Блокировать без VPN» в Android":"Трафик приостановлен. Восстанавливаем VPN");
             int seconds=Math.min(30,2<<Math.min(4,retries));
             retries=Math.min(5,retries+1);
             app.ui.removeCallbacks(retry);
@@ -813,8 +823,15 @@ public class Tunnel extends VpnService {
         app.ui.postDelayed(periodic,checkInterval());
         if(delay>=0&&!autoChecked&&app.prefs.getBoolean("linkOnStart",false))diagnose(false);
     }
+    boolean lockdownActive(){
+        try{return Build.VERSION.SDK_INT>=29&&isLockdownEnabled();}
+        catch(RuntimeException unknown){return false;}
+    }
     private void stats(long id){
         if(!current(id))return;
+        if(app.prefs.getBoolean("strict",false)&&!lockdownActive()){
+            hold(id,true);return;
+        }
         // One local health check on every tick, including with the screen off.
         // Query reset-on-read byte counters only when a consumer needs them.
         boolean interactive=true;

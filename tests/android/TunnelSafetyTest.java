@@ -36,7 +36,8 @@ public class TunnelSafetyTest {
         volatile ParcelFileDescriptor lease;
         volatile FileDescriptor raw;
         List<Integer> used=new CopyOnWriteArrayList<>();
-        boolean enforceSystemPolicy;
+        volatile boolean enforceSystemPolicy;
+        @Override boolean lockdownActive(){return enforceSystemPolicy;}
         @Override void refreshPolicy(){
             if(!enforceSystemPolicy){super.refreshPolicy();return;}
             App owner=(App)getApplication();
@@ -396,6 +397,19 @@ public class TunnelSafetyTest {
         }
         until("fallback",()->svc.starts==2);
         assertEquals(1,svc.opens);assertTrue(svc.raw.valid());assertEquals(b,app.data.selected);
+    }
+    @Test public void strictSessionRetainsTunUntilLockdownReturns()throws Exception{
+        app.prefs.edit().putBoolean("strict",true).putBoolean(App.PRIVATE,false)
+            .putBoolean("strictDns",false).commit();
+        svc.enforceSystemPolicy=true;
+        act(Tunnel.START);state(App.ON);
+        assertTrue(svc.tuning.strict);assertFalse(svc.tuning.resolver.isEmpty());
+        assertFalse(svc.canPause());
+        svc.enforceSystemPolicy=false;state(App.HOLD);
+        assertTrue(svc.raw.valid());assertFalse(svc.running);
+        svc.retryNow();state(App.HOLD);assertEquals(1,svc.starts);
+        svc.enforceSystemPolicy=true;svc.retryNow();state(App.ON);
+        assertEquals(2,svc.starts);assertEquals(1,svc.opens);
     }
     @Test public void lockdownRequiredBeforeTunnelStarts()throws Exception{
         app.prefs.edit().putBoolean("strict",true).commit();

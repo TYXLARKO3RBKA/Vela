@@ -14,6 +14,13 @@ for flag in ('allowBackup','fullBackupContent','usesCleartextTraffic'):
 for flag in ('debuggable','testOnly'):
     require(app.get(a+flag,'false')=='false',flag)
 require(app.get(a+'dataExtractionRules')=='@xml/private_data','data extraction rules')
+rules=ET.parse(root/'app/src/main/res/xml/private_data.xml').getroot()
+domains=set('root file database sharedpref external device_root device_file device_database device_sharedpref'.split())
+for channel in ('cloud-backup','device-transfer'):
+    sections=rules.findall(channel)
+    require(len(sections)==1,channel)
+    excluded={e.get('domain') for e in sections[0].findall('exclude') if e.get('path')=='.'}
+    require(domains<=excluded and not sections[0].findall('include'),channel+' must exclude private data')
 allowed=set(('INTERNET CAMERA ACCESS_NETWORK_STATE FOREGROUND_SERVICE FOREGROUND_SERVICE_SYSTEM_EXEMPTED '
              'WAKE_LOCK FOREGROUND_SERVICE_SPECIAL_USE POST_NOTIFICATIONS USE_BIOMETRIC HIDE_OVERLAY_WINDOWS '
              'RECEIVE_BOOT_COMPLETED VIBRATE REQUEST_INSTALL_PACKAGES').split())

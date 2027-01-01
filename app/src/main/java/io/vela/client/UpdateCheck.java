@@ -9,6 +9,9 @@ final class UpdateCheck {
     static final int MAX=160*1024*1024;
     private UpdateCheck(){}
     static byte[] copy(InputStream input,OutputStream output,int limit)throws IOException{
+        return copy(input,output,limit,false);
+    }
+    private static byte[] copy(InputStream input,OutputStream output,int limit,boolean exact)throws IOException{
         if(input==null||limit<=0||limit>MAX)throw new IOException();
         MessageDigest sha=sha256();
         byte[] chunk=new byte[65536];
@@ -20,12 +23,12 @@ final class UpdateCheck {
                 if(n<=0||n>chunk.length||n>limit-total)throw new IOException();
                 total+=n;sha.update(chunk,0,n);output.write(chunk,0,n);
             }
-            if(total==0)throw new IOException();
+            if(total==0||(exact&&total!=limit))throw new IOException();
             return sha.digest();
         }finally{Arrays.fill(chunk,(byte)0);}
     }
     static void copyVerified(InputStream in,OutputStream out,int length,byte[] expected)throws IOException{
-        if(expected==null||expected.length!=32||!MessageDigest.isEqual(copy(in,out,length),expected))
+        if(expected==null||expected.length!=32||!MessageDigest.isEqual(copy(in,out,length,true),expected))
             throw new IOException();
     }
     static MessageDigest sha256(){

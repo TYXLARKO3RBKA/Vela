@@ -128,6 +128,11 @@ final class Updates {
         if(r.minSdk>Build.VERSION.SDK_INT)throw new Ota.Failure("Новая версия не поддерживает этот Android");
         return r;
     }
+    static boolean matchesRelease(PackageInfo old,PackageInfo next,Ota.Release r){
+        return Features.safeUpdate(old,next)&&r.pack.equals(next.packageName)
+            &&r.code==next.getLongVersionCode()&&r.version.equals(next.versionName)
+            &&r.minSdk==next.applicationInfo.minSdkVersion&&r.cert.equals(Features.signerHash(next));
+    }
     void download(){
         if(Host.PC||release==null||running())return;
         Ota ota;
@@ -153,8 +158,8 @@ final class Updates {
                     app.ui.post(()->{if(job==ota){done=n;tell();}});
                 });
                 PackageInfo next=Features.archive(app.getPackageManager(),file);
-                if(!Features.safeUpdate(installed(),next)||next.getLongVersionCode()!=r.code){
-                    file.delete();throw new Ota.Failure("Подпись файла не совпала с твоей Vela. Файл удалён");
+                if(!matchesRelease(installed(),next,r)){
+                    file.delete();throw new Ota.Failure("Подпись или данные APK не совпали с обновлением. Установка отменена");
                 }
             }catch(IOException e){problem=e;}
             catch(Exception e){problem=new IOException(e);}

@@ -19,7 +19,12 @@ final class Vault {
     Vault(Context context) {file=new AtomicFile(new File(context.getNoBackupFilesDir(),"profiles.v1"));}
     private SecretKey key(boolean create) throws Exception {
         KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
-        if(ks.containsAlias(ALIAS))return (SecretKey)ks.getKey(ALIAS,null);
+        if(ks.containsAlias(ALIAS)){
+            java.security.Key existing=ks.getKey(ALIAS,null);
+            if(!(existing instanceof SecretKey)||!"AES".equalsIgnoreCase(existing.getAlgorithm()))
+                throw new IOException("Vault key unavailable");
+            return (SecretKey)existing;
+        }
         if(!create)throw new IOException();
         KeyGenerator kg=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
         kg.init(new KeyGenParameterSpec.Builder(ALIAS,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
@@ -266,7 +271,7 @@ final class Vault {
             if(in.read()!=-1)throw new IOException();
             return raw;
         }catch(FileNotFoundException ex){
-            if(base.exists()||new File(base+".bak").exists()||!base.getParentFile().canRead())throw ex;
+            if(base.exists()||new File(base+".bak").exists()||new File(base+".new").exists()||!base.getParentFile().canRead())throw ex;
             return null;
         }
     }
