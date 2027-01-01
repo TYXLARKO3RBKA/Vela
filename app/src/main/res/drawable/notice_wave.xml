@@ -1,3 +1,8 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="180dp" android:height="16dp" android:viewportWidth="180" android:viewportHeight="16">
-    <path android:strokeColor="#FFFFFFFF" android:strokeLineCap="round" android:strokeWidth="2.7" android:pathData="M2,8 Q7,-2 12,8 Q17,18 22,8 Q27,-2 32,8 Q37,18 42,8 Q47,-2 52,8 Q57,18 62,8 Q67,-2 72,8 Q77,18 82,8 Q87,-2 92,8 Q97,18 102,8 Q107,-2 112,8 Q117,18 122,8 Q127,-2 132,8 Q137,18 142,8 Q147,-2 152,8 Q157,18 162,8 Q167,-2 172,8 H178"/>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="180dp" android:height="16dp" android:viewportWidth="180" android:viewportHeight="16">
+    <!-- A spare wavelength at either end keeps the viewport filled during translation. -->
+    <group android:name="crests">
+        <path android:strokeColor="#FFFFFFFF" android:strokeLineCap="round" android:strokeWidth="2.7"
+            android:pathData="M-20,8 Q-15,-2 -10,8 T0,8 T10,8 T20,8 T30,8 T40,8 T50,8 T60,8 T70,8 T80,8 T90,8 T100,8 T110,8 T120,8 T130,8 T140,8 T150,8 T160,8 T170,8 T180,8 T190,8 T200,8"/>
+    </group>
 </vector>

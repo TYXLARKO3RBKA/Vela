@@ -1,7 +1,9 @@
 package io.vela.client;
 
+import android.animation.ValueAnimator;
 import android.app.Notification;
 import android.app.PendingIntent;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.os.Build;
@@ -11,7 +13,7 @@ import android.widget.RemoteViews;
 
 /** SystemUI owns the timer and the controls. No Activity, media session or audio focus. */
 final class TunnelCard {
-    private static final String COLOR="noticeColor", ART="noticeArt";
+    private static final String COLOR="noticeColor", ART="noticeArt", WAVE="noticeWave";
     private static final String[] RU={"Material You","Цвета Vela","Мята","Сирень"};
     private static final String[] EN={"Material You","Vela colours","Mint","Lilac"};
     private final int ink,muted,primary,onPrimary,secondary,warning;
@@ -46,7 +48,7 @@ final class TunnelCard {
         if(target!=null)v.setOnClickPendingIntent(id,target);
     }
     private RemoteViews render(boolean big,String title,String detail,boolean caution,long time,boolean paused,
-            boolean toggle,boolean policy,boolean retry,PendingIntent open,PendingIntent reconnect,
+            boolean toggle,boolean policy,boolean retry,boolean connected,PendingIntent open,PendingIntent reconnect,
             PendingIntent middle,PendingIntent end){
         RemoteViews v=new RemoteViews(app.getPackageName(),big?R.layout.notice_card:R.layout.notice_small);
         int accent=caution?warning:primary;
@@ -60,6 +62,12 @@ final class TunnelCard {
         if(!big)return v;
         v.setViewVisibility(R.id.n_art,app.prefs.getBoolean(ART,true)?View.VISIBLE:View.GONE);
         tint(v,R.id.n_art,primary);tint(v,R.id.n_wave,accent);
+        // SystemUI drives the vector only while visible. No per-frame notification updates.
+        boolean moving=connected&&app.prefs.getBoolean(WAVE,true)&&ValueAnimator.areAnimatorsEnabled();
+        if(Build.VERSION.SDK_INT>=31)
+            v.setColorStateList(R.id.n_motion,"setIndeterminateTintList",ColorStateList.valueOf(accent));
+        v.setViewVisibility(R.id.n_wave,moving?View.GONE:View.VISIBLE);
+        v.setViewVisibility(R.id.n_motion,moving?View.VISIBLE:View.GONE);
         tint(v,R.id.n_left_bg,secondary);tint(v,R.id.n_right_bg,secondary);
         tint(v,R.id.n_center_bg,primary);
         v.setImageViewResource(R.id.n_left_icon,retry?R.drawable.notice_restart:R.drawable.sail);
@@ -103,9 +111,9 @@ final class TunnelCard {
         else if(app.state==App.STARTING||app.state==App.OFF)detail=en?"Starting VPN":"Запускаем VPN";
         else if(app.state==App.VERIFY)detail=en?"Checking the tunnel":"Проверяем туннель";
         long base=paused?pauseUntil:app.started;
-        RemoteViews small=card.render(false,title,detail,caution,base,paused,false,false,false,null,null,null,null);
+        RemoteViews small=card.render(false,title,detail,caution,base,paused,false,false,false,false,null,null,null,null);
         RemoteViews large=card.render(true,title,detail,caution,base,paused,middle!=null,app.alwaysOn,
-            reconnect!=null,open,reconnect,middle,end);
+            reconnect!=null,app.state==App.ON,open,reconnect,middle,end);
         return b.setStyle(new Notification.DecoratedCustomViewStyle()).setColor(card.primary)
             .setCustomContentView(small).setCustomBigContentView(large)
             .setContentTitle(title).setContentText(detail).build();
@@ -126,7 +134,7 @@ final class TunnelCard {
                 (en?"VPN in background":"VPN работает в фоне");
             boolean pause=!app.alwaysOn&&!app.guard()&&!app.prefs.getBoolean("strict",false)&&app.prefs.getBoolean("noticePause",true);
             RemoteViews preview=card.render(true,en?"Connected":"Подключено",speed,false,
-                SystemClock.elapsedRealtime()-32000,false,pause,app.alwaysOn,true,null,null,null,null);
+                SystemClock.elapsedRealtime()-32000,false,pause,app.alwaysOn,true,true,null,null,null,null);
             View sample=preview.apply(ui,s.body);
             sample.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
             ui.fill(s.body,sample);
@@ -145,6 +153,8 @@ final class TunnelCard {
                 }
                 colors.show();
             });
+            ui.option(s,"refresh",en?"Animate wave":"Движение волны",
+                en?"While VPN is connected":"Пока VPN подключён",WAVE,true,redraw);
             ui.option(s,"globe",en?"Illustration":"Иллюстрация",en?"Sailboat":"Парусник",ART,true,redraw);
         }
         ui.option(s,"refresh",en?"Timer":"Таймер",en?"Connection duration":"Время подключения","noticeTimer",true,redraw);

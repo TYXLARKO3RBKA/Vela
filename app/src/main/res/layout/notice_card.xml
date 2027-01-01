@@ -17,8 +17,15 @@
     </LinearLayout>
     <LinearLayout android:id="@+id/n_track" android:layout_width="match_parent" android:layout_height="22dp"
         android:gravity="center_vertical">
-        <ImageView android:id="@+id/n_wave" android:layout_width="0dp" android:layout_weight="1" android:layout_height="14dp"
-            android:src="@drawable/notice_wave" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+        <FrameLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="14dp"
+            android:importantForAccessibility="noHideDescendants">
+            <ImageView android:id="@+id/n_wave" android:layout_width="match_parent" android:layout_height="match_parent"
+                android:src="@drawable/notice_wave" android:scaleType="fitXY"/>
+            <ProgressBar android:id="@+id/n_motion" style="@android:style/Widget.ProgressBar.Horizontal"
+                android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone"
+                android:padding="0dp" android:indeterminate="true" android:indeterminateOnly="false"
+                android:indeterminateDrawable="@drawable/notice_wave_motion" android:indeterminateTint="@color/widget_accent"/>
+        </FrameLayout>
         <Chronometer android:id="@+id/n_time" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:layout_marginLeft="12dp" android:fontFamily="sans-serif-medium" android:textSize="13sp" android:fontFeatureSettings="tnum"/>
     </LinearLayout>

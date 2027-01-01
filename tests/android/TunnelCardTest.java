@@ -12,6 +12,7 @@ import org.junit.*;
 import org.junit.runner.RunWith;
 import org.robolectric.*;
 import org.robolectric.annotation.*;
+import org.robolectric.shadows.ShadowChoreographer;
 import static io.vela.client.LayoutTest.*;
 import static org.junit.Assert.*;
 
@@ -35,6 +36,86 @@ public class TunnelCardTest {
         for(android.service.notification.StatusBarNotification s:app.getSystemService(NotificationManager.class).getActiveNotifications())
             if(s.getId()==Tunnel.NOTICE)return s.getNotification();
         throw new AssertionError("Missing VPN notification");
+    }
+    private Notification waveCard(){
+        PendingIntent open=PendingIntent.getActivity(app,7,new Intent(app,Main.class),PendingIntent.FLAG_IMMUTABLE);
+        return TunnelCard.build(app,new Notification.Builder(app,Tunnel.CHANNEL).setSmallIcon(R.drawable.sail),
+            "Подключено","↓ 275 кбит/с   ↑ 22,1 кбит/с",0,open,open,open,open);
+    }
+    private void waveState(View root,boolean moving){
+        assertEquals(moving?View.VISIBLE:View.GONE,root.findViewById(R.id.n_motion).getVisibility());
+        assertEquals(moving?View.GONE:View.VISIBLE,root.findViewById(R.id.n_wave).getVisibility());
+    }
+    @Test public void waveTracksConnectionAndSettings(){
+        float scale=android.animation.ValueAnimator.getDurationScale();
+        try{
+            android.animation.ValueAnimator.setDurationScale(1f);
+            app.state=App.ON;
+            View root=inflate(waveCard().bigContentView);
+            assertNull(inflate(waveCard().contentView).findViewById(R.id.n_motion));
+            for(int state:new int[]{App.ON,App.PAUSED,App.STARTING,App.VERIFY,App.ON,App.UNREACHABLE,App.HOLD,App.STOPPING,App.OFF,App.ON}){
+                app.state=state;
+                waveCard().bigContentView.reapply(app,root);
+                waveState(root,state==App.ON);
+            }
+            ProgressBar wave=root.findViewById(R.id.n_motion);
+            assertEquals(waveCard().color,wave.getIndeterminateTintList().getDefaultColor());
+            app.prefs.edit().putBoolean("noticeWave",false).commit();
+            waveCard().bigContentView.reapply(app,root);waveState(root,false);
+            app.prefs.edit().putBoolean("noticeWave",true).commit();
+            android.animation.ValueAnimator.setDurationScale(0f);
+            waveCard().bigContentView.reapply(app,root);waveState(root,false);
+        }finally{android.animation.ValueAnimator.setDurationScale(scale);}
+    }
+    @Test public void movingWaveDrawsDifferentFrames()throws Exception{
+        float scale=android.animation.ValueAnimator.getDurationScale();
+        android.animation.ValueAnimator.setDurationScale(1f);
+        boolean paused=ShadowChoreographer.isPaused();
+        java.time.Duration delay=ShadowChoreographer.getFrameDelay();
+        var host=Robolectric.buildActivity(Activity.class).setup();
+        try{
+            app.prefs.edit().putBoolean("noticeArt",false).putInt("noticeColor",1)
+                .putInt("palette",5).putInt("ink2",0xffd5c3a5).commit();
+            app.state=App.ON;app.started=SystemClock.elapsedRealtime()-32000;
+            View card=inflate(waveCard().bigContentView);
+            FrameLayout panel=new FrameLayout(host.get());
+            panel.setBackgroundColor(0xff1e1e1e);panel.setPadding(32,24,32,28);
+            panel.addView(card);
+            ProgressBar wave=card.findViewById(R.id.n_motion);
+            var motion=(android.graphics.drawable.AnimatedVectorDrawable)wave.getIndeterminateDrawable();
+            // Render through the software canvas and step vsync: Robolectric otherwise
+            // fast-forwards finite test animations and caps infinite repeats.
+            motion.forceAnimationOnUI();
+            ShadowChoreographer.setPaused(true);
+            ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(20));
+            host.get().setContentView(panel,new ViewGroup.LayoutParams(640,328));
+            var main=Shadows.shadowOf(Looper.getMainLooper());
+            boolean save=Boolean.getBoolean("vela.wavePreview");
+            File dir=new File("build/wave");
+            if(save)dir.mkdirs();
+            Bitmap frame=Bitmap.createBitmap(640,328,Bitmap.Config.ARGB_8888);
+            Bitmap first=null;
+            for(int i=0;i<(save?60:12);i++){
+                main.idleFor(java.time.Duration.ofMillis(40));
+                panel.draw(new Canvas(frame));
+                if(i==3){
+                    assertTrue(motion.isRunning());
+                    first=Bitmap.createBitmap(frame,45,157,370,18);
+                }
+                if(i==11)assertFalse(first.sameAs(Bitmap.createBitmap(frame,45,157,370,18)));
+                if(save)try(var out=new java.io.FileOutputStream(new File(dir,String.format(java.util.Locale.ROOT,"%03d.png",i)))){
+                    frame.compress(Bitmap.CompressFormat.PNG,100,out);
+                }
+            }
+            app.state=App.PAUSED;waveCard().bigContentView.reapply(app,card);
+            main.idleFor(java.time.Duration.ofMillis(80));waveState(card,false);
+            assertFalse(motion.isRunning());
+        }finally{
+            host.pause().stop().destroy();
+            ShadowChoreographer.setFrameDelay(delay);
+            ShadowChoreographer.setPaused(paused);
+            android.animation.ValueAnimator.setDurationScale(scale);
+        }
     }
     @Test public void coloursAndControls(){
         app.state=App.ON;app.started=SystemClock.elapsedRealtime();
@@ -102,6 +183,9 @@ public class TunnelCardTest {
         new LayoutTest().view("PlayerSettings",dialogBody(),800,1600);
         tap(dialogBody(),"Палитра");idleHome();tap(dialogBody(),"Мята");idleHome();
         assertEquals(2,app.prefs.getInt("noticeColor",0));
+        tap(dialogBody(),"Движение волны");idleHome();
+        assertFalse(app.prefs.getBoolean("noticeWave",true));
+        waveState(dialogBody(),false);
         tap(dialogBody(),"Кнопка паузы");idleHome();
         assertEquals("Открыть Vela",((TextView)dialogBody().findViewById(R.id.n_label)).getText().toString());
         tap(dialogBody(),"Таймер");idleHome();

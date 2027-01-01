@@ -1,0 +1,4 @@
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/notice_wave">
+    <target android:name="crests" android:animation="@animator/notice_drift"/>
+</animated-vector>
