@@ -1569,6 +1569,8 @@ abstract class Panels extends Features {
         p.item("info","Память Vela","Замер ОЗУ и энергосбережение",this::memoryPanel);
         if(!Host.PC)p.item("palette",app.prefs.getBoolean("en",false)?"VPN notification":"Шторка VPN",
                 app.prefs.getBoolean("noticePlayer",true)?"Material You":"Android",()->TunnelCard.settings(this));
+        if(!Host.PC)p.item("tiles",app.prefs.getBoolean("en",false)?"Vela widgets":"Виджеты Vela",
+                "Управление с рабочего стола",()->Quick.gallery(this));
         p.item("bolt","Работа в фоне",Tunnel.notificationsAllowed(this)?
                 "Уведомление VPN и батарея":"Разрешить уведомление VPN",this::backgroundPanel);
         p.item("globe","DNS",app.data.resolver.isEmpty()&&(Tuning.requireDns(app.prefs)||!app.data.access)?App.RESOLVERS[Tuning.index(app.prefs,"dns",App.RESOLVERS.length)]:"Android · "+App.RESOLVERS[Tuning.index(app.prefs,"dns",App.RESOLVERS.length)],()->choices("DNS-сервер","dns",App.RESOLVERS,"globe"));
@@ -1597,7 +1599,7 @@ abstract class Panels extends Features {
         p.item("down","Обновление Vela",app.updates.release!=null&&app.updates.phase>=Updates.FOUND?tr("Вышла новая версия")+" · "+app.updates.release.version:"Новые версии и ядра",this::updateCenter);
         p.item("shield","Конфиденциальность","Блокировка, копии и журнал",this::vaultMenu);
         p.item("globe","Язык · Language",app.prefs.getBoolean("en",false)?"English":"Русский",()->{
-            app.prefs.edit().putBoolean("en",!app.prefs.getBoolean("en",false)).apply();recreate();
+            app.prefs.edit().putBoolean("en",!app.prefs.getBoolean("en",false)).apply();Quick.update(app);recreate();
         });
         p.item("info","О приложении","Vela 5.3.5 · Данные и лицензии",this::about);
         p.item("palette","Интерфейс","Тема, обои, часы и кнопки",this::stylePanel);

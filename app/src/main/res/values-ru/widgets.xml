@@ -1,0 +1,10 @@
+<resources>
+    <string name="widget_quick">Vela · Статус</string>
+    <string name="widget_quick_info">Состояние VPN и переключатель</string>
+    <string name="widget_mini">Vela · Кнопка</string>
+    <string name="widget_mini_info">Переключатель VPN</string>
+    <string name="widget_timer">Vela · Таймер</string>
+    <string name="widget_timer_info">Статус и время соединения</string>
+    <string name="widget_voyage">Vela · Парус</string>
+    <string name="widget_voyage_info">Время и статус VPN на фоне моря</string>
+</resources>

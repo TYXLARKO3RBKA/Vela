@@ -11,6 +11,7 @@ final class Quick {
     static void update(App app){Desk.state();}
     /** Phone screens that a computer never opens. */
     static final class Switch {}
+    static void gallery(Panels ui){}
     static android.widget.RemoteViews widget(App app,Art a,int width){return new android.widget.RemoteViews();}
     static String status(App app,boolean en){
         return (en?new String[]{"Offline","Connecting","Checking","Connected","No response","Stopping","On hold","Paused"}:

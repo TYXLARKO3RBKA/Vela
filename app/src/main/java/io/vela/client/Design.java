@@ -966,25 +966,7 @@ abstract class Design extends HomeEditor {
         s.note("Лаунчер может обновить значок с задержкой. Иногда ярлык нужно заново вынести на рабочий стол.");
         s.show();
     }
-    void widgetPanel(){
-        Sheet s=new Sheet("Виджет Vela");
-        LinearLayout preview=row();preview.setGravity(CENTER);
-        try{
-            View widget=Quick.widget(app,a,240).apply(this,preview);
-            widget.setOnClickListener(null);add(preview,widget,240,72);
-            add(s.body,preview,F,106);
-        }catch(RuntimeException ignored){}
-        s.note("На виджете виден статус VPN. Нажатие переключает соединение с учётом блокировки приложения. Имя сервера скрыто.");
-        s.note("Удерживай свободное место на рабочем столе и выбери «Виджеты» → Vela.");
-        android.appwidget.AppWidgetManager wm=android.appwidget.AppWidgetManager.getInstance(this);
-        if(wm!=null&&wm.isRequestPinAppWidgetSupported())
-            s.submit("Добавить на рабочий стол",()->{
-                try{if(wm.requestPinAppWidget(new ComponentName(this,Quick.class),null,null))return;}
-                catch(RuntimeException ignored){}
-                app.message("Выбери Vela в меню виджетов Android");
-            });
-        s.show();
-    }
+    void widgetPanel(){Quick.gallery(this);}
     void motionPanel(){
         Sheet s=new Sheet("Движение кнопки");
         int[] state={app.prefs.getInt("powerMotion",0),app.prefs.getInt("powerTempo",100)};

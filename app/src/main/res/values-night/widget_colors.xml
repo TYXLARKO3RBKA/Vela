@@ -1,0 +1,11 @@
+<resources>
+    <color name="widget_bg">#19283F</color>
+    <color name="widget_ink">#E2ECFF</color>
+    <color name="widget_muted">#BED1EB</color>
+    <color name="widget_accent">#A6C8FF</color>
+    <color name="widget_on_accent">#062B5A</color>
+    <color name="widget_soft">#304B71</color>
+    <color name="widget_third">#DEC1F0</color>
+    <color name="widget_sun">#F9BC8C</color>
+    <color name="widget_alert">#FFB4AB</color>
+</resources>

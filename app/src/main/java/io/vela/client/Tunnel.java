@@ -378,7 +378,7 @@ public class Tunnel extends VpnService {
                 app.alwaysOn=a||l;app.lockdown=l;app.policyKnown=true;
             }catch(RuntimeException ignored){}
         }
-        if(before!=app.alwaysOn)updateNotice(lastNotice);
+        if(before!=app.alwaysOn){updateNotice(lastNotice);Quick.update(app);}
     }
     boolean permissionGranted(){return prepare(this)==null;}
     @Override public int onStartCommand(Intent intent,int flags,int startId){

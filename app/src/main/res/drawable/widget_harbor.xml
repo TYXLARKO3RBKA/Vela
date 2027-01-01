@@ -1,0 +1,20 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="144dp" android:height="128dp" android:viewportWidth="144" android:viewportHeight="128">
+    <group>
+        <clip-path android:pathData="M3,68 C3,36 22,24 45,19 C68,14 73,1 99,5 C126,9 143,31 141,67 C139,99 119,122 87,123 C55,124 47,112 25,108 C12,105 3,89 3,68Z"/>
+        <path android:fillColor="@color/widget_soft" android:pathData="M0,0 H144 V128 H0Z"/>
+        <path android:fillColor="@color/widget_sun" android:pathData="M102,15 a19,19 0,1 0,0.01,0Z"/>
+        <path android:fillColor="@color/widget_third" android:fillAlpha=".36" android:pathData="M0,48 Q18,42 41,65 T90,59 Q120,41 146,54 V113 H0Z"/>
+        <path android:fillColor="@color/widget_accent" android:fillAlpha=".55" android:pathData="M0,60 Q26,51 61,78 C90,94 124,43 145,67 V110 H0Z"/>
+        <path android:fillColor="@color/widget_accent" android:pathData="M0,85 Q22,74 57,84 T145,80 V128 H0Z"/>
+        <path android:fillColor="@color/widget_third" android:pathData="M0,100 Q24,90 51,98 T94,100 T145,96 V130 H0Z"/>
+        <path android:fillColor="@color/widget_on_accent" android:fillAlpha=".6" android:pathData="M49,92 Q65,90 89,92 Q64,95 49,92 M58,98 L80,98 Q68,101 58,98 M65,104 L77,104 Q71,106 65,104"/>
+        <path android:fillColor="@color/widget_ink" android:pathData="M40,78 H100 L93,84 Q74,91 49,84Z"/>
+        <path android:fillColor="#FFFEF6" android:pathData="M69,25 Q45,49 43,74 Q56,71 69,74 Z"/>
+        <path android:fillColor="@color/widget_sun" android:pathData="M73,35 L96,74 Q84,72 73,74 Z"/>
+        <path android:fillColor="@color/widget_accent" android:pathData="M69,21 V30 L56,25Z"/>
+        <path android:strokeColor="@color/widget_ink" android:strokeWidth="1.7" android:strokeLineCap="round"
+            android:pathData="M25,39 Q29,38 31,42 Q33,38 37,38 M35,31 Q38,31 40,34 Q42,31 45,31"/>
+        <path android:fillColor="@color/widget_on_accent" android:pathData="M115,87 Q120,85 128,87 Q121,89 115,87 M20,88 Q28,86 37,88 Q29,90 20,88"/>
+    </group>
+</vector>

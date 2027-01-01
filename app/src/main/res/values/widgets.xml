@@ -1,0 +1,10 @@
+<resources>
+    <string name="widget_quick">Vela · Status</string>
+    <string name="widget_quick_info">VPN status and switch</string>
+    <string name="widget_mini">Vela · Button</string>
+    <string name="widget_mini_info">VPN switch</string>
+    <string name="widget_timer">Vela · Timer</string>
+    <string name="widget_timer_info">Status and connection time</string>
+    <string name="widget_voyage">Vela · Sail</string>
+    <string name="widget_voyage_info">Connection time and status at sea</string>
+</resources>

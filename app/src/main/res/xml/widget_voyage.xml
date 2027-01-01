@@ -1,0 +1,7 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp" android:minHeight="116dp"
+    android:minResizeWidth="222dp" android:minResizeHeight="102dp"
+    android:targetCellWidth="4" android:targetCellHeight="2"
+    android:initialLayout="@layout/widget_voyage" android:previewLayout="@layout/widget_voyage"
+    android:description="@string/widget_voyage_info" android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="0" android:widgetCategory="home_screen"/>

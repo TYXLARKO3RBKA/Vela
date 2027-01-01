@@ -3,14 +3,20 @@ package io.vela.client;
 import android.app.*;
 import android.appwidget.*;
 import android.content.*;
-import android.graphics.*;
+import android.os.SystemClock;
+import android.view.*;
 import android.net.VpnService;
 import android.os.Build;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
-import android.widget.RemoteViews;
+import android.widget.*;
 
-public final class Quick extends AppWidgetProvider {
+public class Quick extends AppWidgetProvider {
+    // Keep the original Quick provider so already pinned switches survive upgrades.
+    public static final class Mini extends Quick {}
+    public static final class Timer extends Quick {}
+    public static final class Voyage extends Quick {}
+    private static final Class<?>[] PROVIDERS={Mini.class,Quick.class,Timer.class,Voyage.class};
     static final String ACTION="io.vela.QUICK_SWITCH";
     static boolean active(App a){return a.state!=App.OFF&&a.state!=App.STOPPING&&a.state!=App.PAUSED;}
     // Android holds a capability for the non-exported entry point. The relay to
@@ -42,51 +48,128 @@ public final class Quick extends AppWidgetProvider {
         return PendingIntent.getActivity(context,44,home,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
     }
     static void update(App app){
+        AppWidgetManager manager=null;
+        try{manager=AppWidgetManager.getInstance(app);}catch(RuntimeException ignored){}
+        if(manager!=null)for(Class<?> provider:PROVIDERS){
+            try{
+                for(int id:manager.getAppWidgetIds(new ComponentName(app,provider)))
+                    publish(app,manager,provider,id,null);
+            }catch(RuntimeException unavailable){/* The launcher may be restarting. */}
+        }
+        try{TileService.requestListeningState(app,new ComponentName(app,Switch.class));}
+        catch(RuntimeException ignored){}
+    }
+    private static void publish(App app,AppWidgetManager manager,Class<?> provider,int id,android.os.Bundle options){
         try{
-            AppWidgetManager manager=AppWidgetManager.getInstance(app);
-            ComponentName name=new ComponentName(app,Quick.class);
-            if(manager.getAppWidgetIds(name).length>0){
-                Art palette=new Art(app,app);
-                for(int id:manager.getAppWidgetIds(name)){
-                    int width=manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
-                    manager.updateAppWidget(id,widget(app,palette,width));
-                }
-            }
-            TileService.requestListeningState(app,new ComponentName(app,Switch.class));
-        }catch(RuntimeException ignored){}
+            if(options==null)options=manager.getAppWidgetOptions(id);
+            int width=options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
+            manager.updateAppWidget(id,render(app,provider,width,false));
+        }catch(RuntimeException removed){/* A widget may be removed during an update. */}
     }
     static String status(App app,boolean en){
         String[] statuses=en?new String[]{"Offline","Connecting","Checking","Connected","No response","Stopping","On hold","Paused"}:
             new String[]{"Выключен","Подключение","Проверка","Подключён","Нет ответа","Остановка","Удержание","Пауза"};
         return statuses[app.state];
     }
-    static RemoteViews widget(App app,Art a,int width){
-        RemoteViews v=new RemoteViews(app.getPackageName(),R.layout.quick);
+    static RemoteViews widget(App app,Art a,int width){return render(app,Quick.class,width,false);}
+    static RemoteViews render(App app,Class<?> provider,int width,boolean preview){
+        boolean mini=provider==Mini.class,timer=provider==Timer.class,voyage=provider==Voyage.class;
+        int layout=mini?R.layout.widget_mini:timer?R.layout.widget_timer:voyage?R.layout.widget_voyage:R.layout.quick;
+        RemoteViews v=new RemoteViews(app.getPackageName(),layout);
         boolean en=app.prefs.getBoolean("en",false);
-        String label=active(app)?(en?"Disconnect":"Отключить"):(en?"Connect":"Подключить");
-        if(app.alwaysOn)label=en?"VPN settings":"Настройки VPN";
+        int root=mini?R.id.quick_power:R.id.quick_area;
+        int power;
+        switch(app.state){
+            case App.ON:power=R.drawable.widget_power;break;
+            case App.OFF:power=R.drawable.widget_idle;break;
+            case App.HOLD:case App.UNREACHABLE:power=R.drawable.widget_warning;break;
+            case App.PAUSED:power=R.drawable.widget_pause;break;
+            default:power=R.drawable.widget_pending;
+        }
+        v.setImageViewResource(R.id.quick_power,power);
         String state=status(app,en);
-        int color=app.state==App.ON?0xff86edc1:app.state==App.HOLD||app.state==App.UNREACHABLE?
-            0xffffb3ac:Art.mix(a.primary,Color.WHITE,.64f);
-        v.setTextViewText(R.id.quick_text,"Vela");
-        String[] compact=en?new String[]{"Off","Start","Test","On","Error","Stop","Hold","Pause"}:
-            new String[]{"Выкл.","Старт","Тест","Вкл.","Сбой","Стоп","Ждём","Пауза"};
-        v.setTextViewText(R.id.quick_status,width>0&&width<145?compact[app.state]:state);
-        v.setTextColor(R.id.quick_status,color);
-        v.setContentDescription(R.id.quick_area,"Vela · "+state+" · "+label);
-        Bitmap button=Bitmap.createBitmap(120,120,Bitmap.Config.ARGB_8888);
-        Canvas canvas=new Canvas(button);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setColor(color);canvas.drawCircle(60,60,59,p);
-        p.setColor(0xff102738);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(8);p.setStrokeCap(Paint.Cap.ROUND);
-        canvas.drawArc(31,32,89,90,-49,278,false,p);canvas.drawLine(60,28,60,57,p);
-        v.setImageViewBitmap(R.id.quick_power,button);
-        v.setOnClickPendingIntent(R.id.quick_area,launch(app));
+        if(!mini){
+            String[] compact=en?new String[]{"Off","Start","Test","On","Error","Stop","Hold","Pause"}:
+                new String[]{"Выкл.","Старт","Тест","Вкл.","Сбой","Стоп","Ждём","Пауза"};
+            int limit=timer?120:voyage?225:149;
+            v.setTextViewText(R.id.quick_status,width>0&&width<limit?compact[app.state]:state);
+        }
+        if(timer||voyage){
+            // The launcher ticks the clock locally. Never schedule per-second wakeups.
+            boolean running=app.started>0&&(app.state==App.ON||app.state==App.VERIFY||app.state==App.UNREACHABLE);
+            long now=SystemClock.elapsedRealtime();
+            v.setChronometer(R.id.quick_time,running?app.started:now,null,running);
+            // A launcher can reapply cached RemoteViews long after disconnection.
+            if(!running)v.setTextViewText(R.id.quick_time,"00:00");
+        }
+        if(!preview){
+            String label=active(app)?(en?"Disconnect":"Отключить"):(en?"Connect":"Подключить");
+            if(app.alwaysOn)label=en?"VPN settings":"Настройки VPN";
+            else if(app.state==App.PAUSED)label=en?"Resume":"Возобновить";
+            v.setContentDescription(root,"Vela · "+state+" · "+label);
+            v.setOnClickPendingIntent(root,launch(app));
+        }
         return v;
     }
     @Override public void onAppWidgetOptionsChanged(Context c,AppWidgetManager w,int id,android.os.Bundle options){
-        update((App)c.getApplicationContext());
+        publish((App)c.getApplicationContext(),w,getClass(),id,options);
     }
-    public void onUpdate(Context c,AppWidgetManager w,int[] ids){update((App)c.getApplicationContext());}
+    @Override public void onUpdate(Context c,AppWidgetManager w,int[] ids){
+        for(int id:ids)publish((App)c.getApplicationContext(),w,getClass(),id,null);
+    }
+    static void gallery(Panels ui){
+        boolean en=ui.app.prefs.getBoolean("en",false);
+        Ui.Sheet s=ui.new Sheet(en?"Vela widgets":"Виджеты Vela");
+        boolean pin=false;
+        try{
+            AppWidgetManager manager=AppWidgetManager.getInstance(ui);
+            pin=manager!=null&&manager.isRequestPinAppWidgetSupported();
+        }catch(RuntimeException ignored){}
+        String help="Удерживай свободное место на рабочем столе и выбери «Виджеты» → Vela.";
+        s.note(pin?(en?"Tap a widget to add it to your home screen.":"Нажми, чтобы добавить на рабочий стол."):help);
+        LinearLayout row=ui.row();
+        ui.add(row,choice(ui,Mini.class,en?"Button":"Кнопка","1×1",68,68,pin),112,Ui.W);
+        ui.space(row,12);
+        ui.add(row,choice(ui,Quick.class,en?"Status":"Статус","3×1",196,68,pin),0,Ui.W,1);
+        ui.fill(s.body,row);ui.space(s.body,12);
+        row=ui.row();
+        ui.add(row,choice(ui,Timer.class,en?"Timer":"Таймер","2×2",146,136,pin),0,Ui.W,1);
+        ui.space(row,16);
+        LinearLayout details=ui.col();
+        ui.add(details,ui.a.icon("shield",ui.a.primary,23),24,24);
+        ui.space(details,6);
+        ui.fill(details,ui.text(en?"VPN switch":"Управление VPN",15,ui.a.ink,true));
+        ui.space(details,5);
+        TextView info=ui.text(en?"Tap to connect or disconnect. App lock still applies. Server names stay hidden.":
+            "Нажатие переключает VPN с учётом блокировки входа. Имя сервера скрыто.",13,ui.a.muted,false);
+        info.setLineSpacing(ui.d(2),1);ui.fill(details,info);ui.pad(details,0,0,0,28);
+        ui.add(row,details,0,Ui.W,1);
+        ui.fill(s.body,row);ui.space(s.body,12);
+        ui.fill(s.body,choice(ui,Voyage.class,en?"Sail":"Парус","4×2",320,146,pin));
+        s.show();
+    }
+    private static View choice(Panels ui,Class<?> type,String title,String size,int width,int height,boolean pin){
+        LinearLayout column=ui.col();column.setGravity(Gravity.CENTER_HORIZONTAL);
+        try{
+            View sample=render(ui.app,type,width,true).apply(ui,column);
+            sample.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            ui.add(column,sample,type==Mini.class?width:Ui.F,height);
+        }catch(RuntimeException unavailable){/* Keep pinning available even on a host without previews. */}
+        LinearLayout caption=ui.row();caption.setGravity(Gravity.CENTER);
+        TextView name=ui.label(title+"  "+size,13,ui.a.ink,true);name.setGravity(Gravity.CENTER);
+        name.setMaxWidth(ui.d(type==Mini.class?86:132));
+        ui.add(caption,name,Ui.W,Ui.W);
+        if(pin){ui.space(caption,3);ui.add(caption,ui.a.icon("plus",ui.a.primary,16),17,17);}
+        ui.add(column,caption,Ui.F,40);
+        if(pin)ui.action(column,ui.tr("Добавить на рабочий стол")+" · "+title+" "+size,()->{
+            try{
+                AppWidgetManager manager=AppWidgetManager.getInstance(ui);
+                if(manager.requestPinAppWidget(new ComponentName(ui,type),null,null))return;
+            }catch(RuntimeException unavailable){}
+            Toast.makeText(ui,ui.tr("Удерживай свободное место на рабочем столе и выбери «Виджеты» → Vela."),Toast.LENGTH_LONG).show();
+        });
+        return column;
+    }
     public static final class Switch extends TileService {
         @Override public void onStartListening(){
             App app=(App)getApplication();
