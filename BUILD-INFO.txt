@@ -1,3 +1,13 @@
+Vela 5.3.7 ARM64 and 32-bit ARM, Android 9+, code 60
+Production io.vela.client · unsigned APK · VELA_UNSIGNED_ONLY=1 bash build.sh · 32 bits with ABI=armeabi-v7a
+ARM64 SHA-256 32994aab3d7cc19c9ddad8cfc2ed8bc8f746c0091acde0cc8600fe4a97466358
+ARM32 SHA-256 b3e0aecdbd3b8e9f456de6ae8df29fea39d40482d4d928e9285a9dc4cc0acecb
+Release certificate SHA-256 since 4.7.0 (a new key, no update over older production builds)
+64a056bf24e8094b31c23e687bc5df64d7c5c2d5eb45e0d51123beaa56c8ebfc
+Xray 26.12.22 (cb0b20ee851d), AndroidLibXrayLite v26.12.22, sing-box 1.14.11-vela.1
+Desktop x64 packages and signed APKs are listed in SHA256SUMS.txt in the GitHub release.
+
+Previous build
 Vela 5.3.6 ARM64 and 32-bit ARM, Android 9+, code 59
 Production io.vela.client · unsigned APK · VELA_UNSIGNED_ONLY=1 bash build.sh · 32 bits with ABI=armeabi-v7a
 ARM64 SHA-256 d357d845596ae1921deb10d68316da707584052d4f2c4077d85f15f8cb9d3d48
