@@ -27,7 +27,7 @@ jobs:
           javac --release 21 -nowarn -encoding UTF-8 -proc:none -cp "build/pc/classes:$cp" -d out/test pc/test/io/vela/client/*.java
           cp build/pc/Vela-*-windows-x64.zip build/pc/Vela-*-linux-x64.tar.gz pc/test/window.ps1 pc/test/install-linux.sh out/
           sha256sum build/pc/Vela-*-{linux-x64.tar.gz,windows-x64.zip}
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package
           path: out/
@@ -93,7 +93,7 @@ jobs:
         run: |
           Get-ChildItem hs_err*.log -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $_.Name; Get-Content $_ | Select-Object -Skip 14 -First 45 }
           Get-ChildItem C:\out\window -ErrorAction SilentlyContinue | Out-Null; Get-Content "$env:LOCALAPPDATA\Vela5\draw" -ErrorAction SilentlyContinue; exit 0
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: pictures
