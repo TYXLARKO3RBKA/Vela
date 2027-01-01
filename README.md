@@ -87,7 +87,7 @@ Vela ищет, скачивает и ставит новую версию сам
 Для каждой новой версии:
 
 1. Подними `versionCode` и `versionName`, допиши раздел в `CHANGELOG.md`. Первые строки раздела увидят пользователи.
-2. Собери и подпиши APK. `sign-update.sh` подпишет обе сборки и создаст рядом `update.json` (ARM64) и `update-arm32.json` (32 бита). `release.sh` собирает только ARM64. Для Beta: `VELA_BETA=1 bash build.sh` с прежним ключом, затем `python3 make-update.py Vela-5.3.3-Beta-arm64.apk`. Выкладывай ту сборку, которая стоит у людей: Vela и Vela Beta обновляются отдельно.
+2. Собери и подпиши APK. `sign-update.sh` подпишет обе сборки и создаст рядом `update.json` (ARM64) и `update-arm32.json` (32 бита). `release.sh` собирает только ARM64. Для Beta: `VELA_BETA=1 bash build.sh` с прежним ключом, затем `python3 make-update.py Vela-5.3.4-Beta-arm64.apk`. Выкладывай ту сборку, которая стоит у людей: Vela и Vela Beta обновляются отдельно.
 3. На GitHub открой Releases → Draft a new release. Загрузи оба APK, `update.json` и `update-arm32.json`. Не ставь отметку «Set as a pre-release»: такие выпуски Vela не видит.
 
 Вместо GitHub подойдёт любой сайт с HTTPS: впиши адрес папки, где лежат оба файла.
@@ -139,7 +139,7 @@ bash tests/descriptor.sh
 Для проверки установленной подписи после обновления используй Android SDK и доверенную копию прежнего APK.
 
 ~~~bash
-bash verify-android.sh Vela-5.3.3-Android-arm64.apk 64a056bf24e8094b31c23e687bc5df64d7c5c2d5eb45e0d51123beaa56c8ebfc
+bash verify-android.sh Vela-5.3.4-Android-arm64.apk 64a056bf24e8094b31c23e687bc5df64d7c5c2d5eb45e0d51123beaa56c8ebfc
 ~~~
 
 

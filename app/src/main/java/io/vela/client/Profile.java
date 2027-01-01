@@ -855,7 +855,7 @@ final class Profile {
             conn.setUseCaches(false);
             conn.setRequestProperty("Cache-Control","no-store, no-cache");
             conn.setRequestProperty("Pragma","no-cache");
-            conn.setRequestProperty("User-Agent","Dalvik".equals(System.getProperty("java.vm.name"))?"Vela/5.3.3 (Android; V2Ray)":"Vela/5.3.3 (Desktop; V2Ray)");
+            conn.setRequestProperty("User-Agent","Dalvik".equals(System.getProperty("java.vm.name"))?"Vela/5.3.4 (Android; V2Ray)":"Vela/5.3.4 (Desktop; V2Ray)");
             if(androidId!=null)conn.setRequestProperty("X-HWID",deviceCode(url,androidId));
             ensureActive(cancelled);
             int status=conn.getResponseCode();
