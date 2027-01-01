@@ -99,6 +99,7 @@ public class TunnelSafetyTest {
         return null;
     }
     @Test public void closingActivityAndDismissingTaskKeepsSessionUntilNotificationStop()throws Exception{
+        app.prefs.edit().putBoolean("noticePlayer",false).commit();
         Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS);
         var ui=Robolectric.buildActivity(Main.class).setup();
         assertEquals(Service.START_STICKY,svc.onStartCommand(new Intent(Tunnel.START),0,1));
@@ -135,6 +136,7 @@ public class TunnelSafetyTest {
         int opened=svc.opens;idle(Tunnel.PAUSE_MS*2);assertEquals(App.OFF,app.state);assertEquals(opened,svc.opens);
     }
     @Test public void staleNotificationCannotStopNewConnection()throws Exception{
+        app.prefs.edit().putBoolean("noticePlayer",false).commit();
         act(Tunnel.START);state(App.ON);
         Intent old=new Intent(Shadows.shadowOf(activeNotice().actions[0].actionIntent).getSavedIntent());
         act(Tunnel.STOP);state(App.OFF);svc.onDestroy();
@@ -262,6 +264,7 @@ public class TunnelSafetyTest {
         assertEquals(b,app.data.selected);assertEquals(1,svc.opens);
     }
     @Test public void staleStopRequestCannotDisableAlwaysOn()throws Exception{
+        app.prefs.edit().putBoolean("noticePlayer",false).commit();
         svc.enforceSystemPolicy=true;
         act(VpnService.SERVICE_INTERFACE);state(App.ON);
         assertTrue(app.alwaysOn&&app.lockdown);

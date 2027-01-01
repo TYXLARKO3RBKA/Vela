@@ -750,6 +750,8 @@ abstract class Panels extends Features {
         boolean enabled=Tunnel.notificationsAllowed(this);
         panel.note("Можно свернуть Vela или смахнуть её из недавних приложений. Подключение обслуживает фоновая служба Android.");
         panel.group("Управление из шторки");
+        if(!Host.PC)panel.item("palette",app.prefs.getBoolean("en",false)?"VPN notification":"Шторка VPN",
+            app.prefs.getBoolean("noticePlayer",true)?"Material You":"Android",()->TunnelCard.settings(this));
         if(app.alwaysOn)panel.note("Включён постоянный VPN. В уведомлении доступна кнопка «Настройки VPN». Отключением управляет Android.");
         else panel.note("Разверни уведомление Vela и нажми «Отключить». Открывать приложение для этого не нужно.");
         panel.item("apps",enabled?"Уведомления разрешены":"Разрешить уведомления",
@@ -1565,6 +1567,8 @@ abstract class Panels extends Features {
         p.item("ping","Текущий сеанс","Трафик, потери сети и восстановление",this::sessionPanel);
         p.item("down","Расход трафика","Графики за день и месяц",()->new TrafficPanel(this));
         p.item("info","Память Vela","Замер ОЗУ и энергосбережение",this::memoryPanel);
+        if(!Host.PC)p.item("palette",app.prefs.getBoolean("en",false)?"VPN notification":"Шторка VPN",
+                app.prefs.getBoolean("noticePlayer",true)?"Material You":"Android",()->TunnelCard.settings(this));
         p.item("bolt","Работа в фоне",Tunnel.notificationsAllowed(this)?
                 "Уведомление VPN и батарея":"Разрешить уведомление VPN",this::backgroundPanel);
         p.item("globe","DNS",app.data.resolver.isEmpty()&&(Tuning.requireDns(app.prefs)||!app.data.access)?App.RESOLVERS[Tuning.index(app.prefs,"dns",App.RESOLVERS.length)]:"Android · "+App.RESOLVERS[Tuning.index(app.prefs,"dns",App.RESOLVERS.length)],()->choices("DNS-сервер","dns",App.RESOLVERS,"globe"));

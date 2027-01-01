@@ -25,7 +25,8 @@ public class Tunnel extends VpnService {
     private static final String NOTICE_STOP="io.vela.DISCONNECT_NOTIFICATION";
     // A previous session's action must not shut down a new tunnel.
     private final Uri session=Uri.fromParts("vela-session",UUID.randomUUID().toString(),null);
-    private PendingIntent disconnect;
+    private static final String RECONNECT="io.vela.RECONNECT_NOTIFICATION";
+    private PendingIntent disconnect,reconnectAction;
     private App app;
     Tuning tuning;
     private PowerManager.WakeLock awake;
@@ -280,43 +281,64 @@ public class Tunnel extends VpnService {
         return new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,pkg);
     }
     private Notification notice(String status){
+        if(!Host.PC&&app.prefs.getBoolean("noticePlayer",true)){
+            try{return notice(status,true);}
+            catch(RuntimeException unavailable){
+                // Rebuild from scratch so platform-specific style errors never remove the controls.
+            }
+        }
+        return notice(status,false);
+    }
+    private Notification notice(String status,boolean player){
+        PendingIntent open=home(),middle=null,end;
         Notification.Builder b=new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.sail)
-                .setContentTitle("Vela · "+status).setContentIntent(home()).setOnlyAlertOnce(true)
+                .setContentTitle("Vela · "+status).setContentIntent(open).setOnlyAlertOnce(true)
                 .setShowWhen(false).setVisibility(Notification.VISIBILITY_SECRET)
                 .setCategory(Notification.CATEGORY_SERVICE).setOngoing(true).setLocalOnly(true);
         if(Build.VERSION.SDK_INT>=31)b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
-        if(app.started>0){
+        if(!player&&app.started>0&&app.prefs.getBoolean("noticeTimer",true)){
             long age=Math.max(0,SystemClock.elapsedRealtime()-app.started);
             b.setWhen(System.currentTimeMillis()-age).setShowWhen(true).setUsesChronometer(true);
         }
         if(app.state==App.PAUSED){
             if(resumeAction==null)resumeAction=PendingIntent.getService(this,4,
                     new Intent(this,Tunnel.class).setAction(RESUME).setData(session),PendingIntent.FLAG_IMMUTABLE);
-            b.setWhen(System.currentTimeMillis()+pauseLeft()).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true);
-            b.addAction(new Notification.Action.Builder(Icon.createWithResource(this,R.drawable.sail),"Включить",resumeAction).build());
+            middle=resumeAction;
+            if(!player)b.setWhen(System.currentTimeMillis()+pauseLeft()).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true);
+            if(!player)b.addAction(new Notification.Action.Builder(Icon.createWithResource(this,R.drawable.sail),"Включить",resumeAction).build());
         }
         if(!app.alwaysOn){
             if(disconnect==null)disconnect=PendingIntent.getService(this,1,
                     new Intent(this,Tunnel.class).setAction(NOTICE_STOP).setData(session),
                     PendingIntent.FLAG_IMMUTABLE);
+            end=disconnect;
             b.setContentText("Разверни уведомление для управления VPN.");
-            b.addAction(new Notification.Action.Builder(Icon.createWithResource(this,R.drawable.disconnect),
+            if(!player)b.addAction(new Notification.Action.Builder(Icon.createWithResource(this,R.drawable.disconnect),
                     "Отключить",disconnect).build());
             if(app.state==App.PAUSED)b.setContentText("Трафик идёт напрямую. VPN включится сам.");
-            else if(canPause()){
+            else if(canPause()&&app.prefs.getBoolean("noticePause",true)){
                 if(pauseAction==null)pauseAction=PendingIntent.getService(this,3,
                         new Intent(this,Tunnel.class).setAction(PAUSE).setData(session),PendingIntent.FLAG_IMMUTABLE);
-                b.addAction(new Notification.Action.Builder(Icon.createWithResource(this,R.drawable.sail),
+                middle=pauseAction;
+                if(!player)b.addAction(new Notification.Action.Builder(Icon.createWithResource(this,R.drawable.sail),
                         "Пауза 5 мин",pauseAction).build());
             }
         }else{
             PendingIntent policy=PendingIntent.getActivity(this,2,new Intent(Settings.ACTION_VPN_SETTINGS)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),PendingIntent.FLAG_IMMUTABLE);
+            end=policy;
             b.setContentText("Постоянным VPN управляет Android");
-            b.addAction(new Notification.Action.Builder(Icon.createWithResource(this,R.drawable.sail),
+            if(!player)b.addAction(new Notification.Action.Builder(Icon.createWithResource(this,R.drawable.sail),
                     "Настройки VPN",policy).build());
         }
-        if(!speedLine.isEmpty()&&app.noticeSpeed()&&(app.state==App.ON||app.state==App.UNREACHABLE))b.setContentText(speedLine);
+        String speed=app.noticeSpeed()&&(app.state==App.ON||app.state==App.UNREACHABLE)?speedLine:"";
+        if(!speed.isEmpty())b.setContentText(speed);
+        if(player){
+            boolean retry=canReconnect();
+            if(retry&&reconnectAction==null)reconnectAction=PendingIntent.getService(this,5,
+                new Intent(this,Tunnel.class).setAction(RECONNECT).setData(session),PendingIntent.FLAG_IMMUTABLE);
+            return TunnelCard.build(app,b,status,speed,pausedUntil,open,retry?reconnectAction:null,middle,end);
+        }
         return b.build();
     }
     private String lastNotice="Подключение";
@@ -341,7 +363,11 @@ public class Tunnel extends VpnService {
     @Override public void onTaskRemoved(Intent rootIntent){
         super.onTaskRemoved(rootIntent);
         if(!foreground||closing)return;
-        refreshPolicy();restoreNotice();recheckIfDue();resumeIfDue();
+        refreshPolicy();recheckIfDue();resumeIfDue();
+        // Repost the active controls from the service when the last window goes away.
+        // Never start a second tunnel or revive a session explicitly stopped by the user.
+        updateVisibility();
+        if(speedVisible)updateNotice(lastNotice);
     }
     void refreshPolicy(){
         boolean before=app.alwaysOn;
@@ -359,11 +385,16 @@ public class Tunnel extends VpnService {
         String action=intent==null?null:intent.getAction();
         if(closing)return START_NOT_STICKY;
         if(NOTICE_STOP.equals(action)&&session.equals(intent.getData()))action=STOP;
+        if(RECONNECT.equals(action)){
+            if(!foreground){stopSelf(startId);return START_NOT_STICKY;}
+            if(session.equals(intent.getData())&&!reconnectHere())app.message("Повторное подключение сейчас недоступно");
+            return START_STICKY;
+        }
         if(PAUSE.equals(action)||RESUME.equals(action)){
             if(!foreground){stopSelf(startId);return START_NOT_STICKY;}
             if(session.equals(intent.getData())){
                 if(RESUME.equals(action))resume();
-                else if(!pause())app.message("Пауза сейчас недоступна");
+                else if(!app.prefs.getBoolean("noticePause",true)||!pause())app.message("Пауза сейчас недоступна");
             }
             return START_STICKY;
         }
@@ -923,6 +954,7 @@ public class Tunnel extends VpnService {
         if(closing)return;
         closing=true;generation++;syncWake();endPause();
         if(app.share!=null&&app.share.paired)app.stopShare();
+        if(reconnectAction!=null){reconnectAction.cancel();reconnectAction=null;}
         if(disconnect!=null){disconnect.cancel();disconnect=null;}
         if(pauseAction!=null){pauseAction.cancel();pauseAction=null;}
         if(resumeAction!=null){resumeAction.cancel();resumeAction=null;}
