@@ -3,6 +3,7 @@ package io.vela.client;
 import android.app.*;
 import android.content.*;
 import android.content.res.AssetManager;
+import android.graphics.*;
 import android.os.*;
 import android.view.*;
 import android.widget.*;
@@ -54,9 +55,41 @@ public class TunnelCardTest {
             timer.setBase(SystemClock.elapsedRealtime()-32000);
         }
         try{
-            new LayoutTest().view("Player",big,660,324);
+            new LayoutTest().view("Player",big,660,276);
             new LayoutTest().view("PlayerMini",small,580,96);
         }catch(Exception e){throw new AssertionError(e);}
+    }
+    @Test public void transparentOnDarkShade()throws Exception{checkShade("Dark",0xff1e1e1e);}
+    @Test @Config(qualifiers="ru-w400dp-h840dp-notnight-xhdpi")
+    public void transparentOnLightShade()throws Exception{checkShade("Light",0xfffafafa);}
+    private void checkShade(String theme,int background)throws Exception{
+        app.state=App.ON;app.started=SystemClock.elapsedRealtime()-11251000;
+        app.prefs.edit().putBoolean("noticeArt",false).putInt("noticeColor",1)
+            .putInt("palette",5).putInt("ink2",0xffd5c3a5).commit();
+        PendingIntent open=PendingIntent.getActivity(app,7,new Intent(app,Main.class),PendingIntent.FLAG_IMMUTABLE);
+        Notification n=TunnelCard.build(app,new Notification.Builder(app,Tunnel.CHANNEL).setSmallIcon(R.drawable.sail),
+            "Подключено","↓ 0 бит/с   ↑ 0 бит/с",0,open,open,null,open);
+        for(boolean big:new boolean[]{true,false}){
+            View content=inflate(big?n.bigContentView:n.contentView);
+            int w=576,h=big?276:96;
+            content.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(h,big?View.MeasureSpec.AT_MOST:View.MeasureSpec.EXACTLY));
+            assertEquals(h,content.getMeasuredHeight());
+            content.layout(0,0,w,h);
+            Bitmap raw=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+            content.draw(new Canvas(raw));
+            // Sample unused space between labels and timer, inside any inset rounded panel.
+            assertEquals(Color.TRANSPARENT,raw.getPixel(w/2,h/4));
+            for(int id:new int[]{R.id.n_status,R.id.n_detail,R.id.n_time}){
+                TextView text=content.findViewById(id);
+                double a=Tint.light(text.getCurrentTextColor()),b=Tint.light(background);
+                assertTrue((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5);
+            }
+            FrameLayout shade=new FrameLayout(app);
+            shade.setBackgroundColor(background);shade.setPadding(32,24,32,28);
+            shade.addView(content);
+            new LayoutTest().view("Shade"+theme+(big?"":"Mini"),shade,w+64,h+52);
+        }
     }
     @Test public void previewAndPreferences()throws Exception{
         var c=Robolectric.buildActivity(Main.class).setup();

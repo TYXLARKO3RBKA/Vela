@@ -14,7 +14,7 @@ final class TunnelCard {
     private static final String COLOR="noticeColor", ART="noticeArt";
     private static final String[] RU={"Material You","Цвета Vela","Мята","Сирень"};
     private static final String[] EN={"Material You","Vela colours","Mint","Lilac"};
-    private final int surface,ink,muted,primary,onPrimary,secondary,warning;
+    private final int ink,muted,primary,onPrimary,secondary,warning;
     private final boolean en;
     private final App app;
     private static int choice(App app){return Tuning.index(app.prefs,COLOR,RU.length);}
@@ -23,9 +23,8 @@ final class TunnelCard {
         if(i==0&&Build.VERSION.SDK_INT<31)i=1;
         return (app.prefs.getBoolean("en",false)?EN:RU)[i];
     }
-    TunnelCard(App app){
+    private TunnelCard(App app,boolean night){
         this.app=app;en=app.prefs.getBoolean("en",false);
-        boolean night=(app.getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
         int choice=choice(app);
         int color=choice==2?0xff007066:choice==3?0xff7050a1:new Art(app,app).seed;
         if(choice==0&&Build.VERSION.SDK_INT>=31){
@@ -34,7 +33,7 @@ final class TunnelCard {
         // Keep custom Vela palettes legible even with black or white accent colours.
         primary=night?(Color.luminance(color)<.41?Art.mix(color,Color.WHITE,.64f):color)
             :(Color.luminance(color)>.18?Art.mix(color,Color.BLACK,.55f):color);
-        surface=Art.mix(night?0xff111318:0xfff9f9ff,color,night?.14f:.105f);
+        int surface=Art.mix(night?0xff111318:0xfff9f9ff,color,night?.14f:.105f);
         ink=Art.mix(night?Color.WHITE:Color.BLACK,color,.16f);
         muted=Art.mix(ink,surface,.22f);
         secondary=Art.mix(surface,primary,.17f);
@@ -51,7 +50,7 @@ final class TunnelCard {
             PendingIntent middle,PendingIntent end){
         RemoteViews v=new RemoteViews(app.getPackageName(),big?R.layout.notice_card:R.layout.notice_small);
         int accent=caution?warning:primary;
-        tint(v,R.id.n_surface,surface);tint(v,R.id.n_dot,accent);
+        tint(v,R.id.n_dot,accent);
         v.setTextViewText(R.id.n_status,title);v.setTextColor(R.id.n_status,ink);
         v.setTextViewText(R.id.n_detail,detail);v.setTextColor(R.id.n_detail,caution?warning:muted);
         boolean clock=time!=0&&(paused||app.prefs.getBoolean("noticeTimer",true));
@@ -78,7 +77,8 @@ final class TunnelCard {
     }
     static Notification build(App app,Notification.Builder b,String status,String speed,long pauseUntil,
             PendingIntent open,PendingIntent reconnect,PendingIntent middle,PendingIntent end){
-        TunnelCard card=new TunnelCard(app);
+        boolean night=(app.getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
+        TunnelCard card=new TunnelCard(app,night);
         boolean en=card.en,paused=app.state==App.PAUSED;
         boolean caution=paused||app.state==App.UNREACHABLE||app.state==App.HOLD||status.contains("VLESS");
         String title=en?Lang.english(status):status;
@@ -115,10 +115,12 @@ final class TunnelCard {
         settings(ui);
     }
     static void settings(Panels ui){
-        App app=ui.app;TunnelCard card=new TunnelCard(app);
-        boolean en=card.en,player=app.prefs.getBoolean("noticePlayer",true);
+        App app=ui.app;
+        boolean en=app.prefs.getBoolean("en",false),player=app.prefs.getBoolean("noticePlayer",true);
         Ui.Sheet s=ui.new Sheet(en?"VPN notification":"Шторка VPN");
         if(player){
+            // The transparent preview sits on the settings sheet, which can use a different theme from Android.
+            TunnelCard card=new TunnelCard(app,ui.a.dark);
             boolean bits=app.prefs.getBoolean(Rate.BITS,false);
             String speed=app.noticeSpeed()?"↓ "+Rate.label(275000,bits,en)+"   ↑ "+Rate.label(22100,bits,en):
                 (en?"VPN in background":"VPN работает в фоне");
