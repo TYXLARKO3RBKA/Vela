@@ -1,4 +1,4 @@
-Vela 5.3.4, 2027
+Vela 5.3.5, 2027
 Android client, source available in the accompanying archive.
 
 AndroidLibXrayLite v26.12.22 by 2dust and contributors, LGPL-3.0
